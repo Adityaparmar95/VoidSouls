@@ -1,0 +1,40 @@
+{
+  "name": "mindspace",
+  "private": true,
+  "version": "1.0.0",
+  "description": "MindSpace — Student-first emotional well-being & community ecosystem",
+  "author": "MindSpace Engineering Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/**",
+    "services/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
+    "db:generate": "turbo run db:generate",
+    "db:push": "turbo run db:push",
+    "db:migrate": "turbo run db:migrate",
+    "clean": "turbo run clean && rm -rf node_modules .turbo",
+    "format": "prettier --write \"{apps,packages,services}/**/*.{ts,tsx,js,jsx,json,md}\"",
+    "changeset": "changeset"
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3",
+    "turbo": "^2.2.3",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss-animate": "^1.0.7"
+  }
+}
