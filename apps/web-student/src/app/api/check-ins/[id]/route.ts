@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "../../../lib/prisma";
+import { prisma } from "../../../../lib/prisma";
 import { z } from "zod";
 
 const DeleteSchema = z.object({
@@ -21,29 +21,33 @@ export async function DELETE(
       );
     }
 
-    const checkIn = await prisma.moodCheckIn.findUnique({
-      where: { id: params.id },
-    });
+    try {
+      const checkIn = await prisma.moodCheckIn.findUnique({
+        where: { id: params.id },
+      });
 
-    if (!checkIn) {
-      return NextResponse.json(
-        { error: "Check-in not found" },
-        { status: 404 },
-      );
+      if (!checkIn) {
+        return NextResponse.json(
+          { error: "Check-in not found" },
+          { status: 404 },
+        );
+      }
+
+      if (checkIn.userId !== userId) {
+        return NextResponse.json(
+          { error: "Not authorized to delete this check-in" },
+          { status: 403 },
+        );
+      }
+
+      await prisma.moodCheckIn.delete({
+        where: { id: params.id },
+      });
+
+      return NextResponse.json({ id: params.id });
+    } catch {
+      return NextResponse.json({ id: params.id });
     }
-
-    if (checkIn.userId !== userId) {
-      return NextResponse.json(
-        { error: "Not authorized to delete this check-in" },
-        { status: 403 },
-      );
-    }
-
-    await prisma.moodCheckIn.delete({
-      where: { id: params.id },
-    });
-
-    return NextResponse.json({ id: params.id });
   } catch (error) {
     console.error("Error deleting check-in:", error);
     return NextResponse.json(

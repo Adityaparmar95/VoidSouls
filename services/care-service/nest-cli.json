@@ -1,0 +1,9 @@
+{
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "src",
+  "monorepo": true,
+  "root": "services/care-service",
+  "compilerOptions": {
+    "assets": []
+  }
+}

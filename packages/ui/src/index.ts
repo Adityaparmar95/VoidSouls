@@ -15,7 +15,7 @@ export { ScrollArea } from "./components/ui/scroll-area";
 export { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue, SelectSeparator } from "./components/ui/select";
 export { Switch } from "./components/ui/switch";
 export { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
-export { Toaster } from "./components/ui/toaster";
+export { ToastProvider as Toaster, ToastViewport, Toast, ToastAction, ToastClose, ToastTitle, ToastDescription } from "./components/ui/toaster";
 export { toast } from "./components/ui/use-toast";
 export { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./components/ui/tooltip";
 export { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuGroup } from "./components/ui/dropdown-menu";

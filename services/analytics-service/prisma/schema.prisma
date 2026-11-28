@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model CampusTrend {
+  id             String   @id @default(uuid())
+  institutionId  String
+  metric         String
+  value          Float
+  cohortSize     Int      @default(0)
+  period         String
+  anonymized     Boolean  @default(true)
+  kAnonymityLevel Int     @default(25)
+  createdAt      DateTime @default(now())
+}
+
+model InstitutionalDashboard {
+  id              String   @id @default(uuid())
+  institutionId   String
+  totalStudents   Int      @default(0)
+  activeCheckIns  Int      @default(0)
+  avgMoodScore    Float?
+  topTriggers     Json     @default("[]")
+  crisisAlerts    Int      @default(0)
+  bookingsThisWeek Int     @default(0)
+  noShowRate      Float    @default(0)
+  generatedAt     DateTime @default(now())
+}

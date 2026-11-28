@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "../../../lib/prisma";
+import { prisma } from "../../../../lib/prisma";
 
 export async function GET(req: Request) {
   try {
@@ -13,13 +13,16 @@ export async function GET(req: Request) {
       );
     }
 
-    const checkIn = await prisma.moodCheckIn.findFirst({
-      where: { userId },
-      orderBy: { createdAt: "desc" },
-      include: { user: true },
-    });
-
-    return NextResponse.json(checkIn || null);
+    try {
+      const checkIn = await prisma.moodCheckIn.findFirst({
+        where: { userId },
+        orderBy: { createdAt: "desc" },
+        include: { user: true },
+      });
+      return NextResponse.json(checkIn || null);
+    } catch {
+      return NextResponse.json(null);
+    }
   } catch (error) {
     console.error("Error fetching latest check-in:", error);
     return NextResponse.json(

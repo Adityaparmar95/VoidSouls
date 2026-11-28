@@ -1,0 +1,15 @@
+{
+  "collection": "@nestjs/schematics",
+  "sourceRoot": "src",
+  "monorepo": true,
+  "root": "services/community-service",
+  "compilerOptions": {
+    "assets": [
+      {
+        "include": "**/*.proto",
+        "outDir": "./dist",
+        "extensions": ["proto"]
+      }
+    ]
+  }
+}

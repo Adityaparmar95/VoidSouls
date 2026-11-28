@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  institutionalEmail String   @unique
+  alias             String?
+  avatarUrl         String?
+  institutionId     String
+  role              String    @default("student")
+  isVerified        Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  bookingsAsStudent Booking[] @relation("StudentBooking")
+  bookingsAsCounsellor Booking[] @relation("CounsellorBooking")
+}
+
+model Counsellor {
+  id          String   @id @default(uuid())
+  userId      String
+  name        String
+  title       String
+  specialties Json     @default("[]")
+  bio         String?
+  isAvailable Boolean  @default(true)
+  institutionId String
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookings    Booking[] @relation("CounsellorBooking")
+  availability AvailabilitySlot[]
+}
+
+model Booking {
+  id             String   @id @default(uuid())
+  studentId      String
+  counsellorId   String
+  startsAt       DateTime
+  endsAt         DateTime
+  status         String   @default("pending")
+  consentShareId String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  student        User     @relation("StudentBooking", fields: [studentId], references: [id], onDelete: Cascade)
+  counsellor     User     @relation("CounsellorBooking", fields: [counsellorId], references: [id], onDelete: Cascade)
+}
+
+model AvailabilitySlot {
+  id        String   @id @default(uuid())
+  counsellorId String
+  startsAt   DateTime
+  endsAt     DateTime
+  isBooked   Boolean  @default(false)
+
+  counsellor Counsellor @relation(fields: [counsellorId], references: [id], onDelete: Cascade)
+}

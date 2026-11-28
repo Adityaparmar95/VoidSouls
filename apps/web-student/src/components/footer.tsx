@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Sparkles, Mail, Twitter, Instagram, Github } from "lucide-react";
+import { Sparkles, Mail } from "lucide-react";
 
 const FOOTER_LINKS = [
   {
@@ -73,21 +73,21 @@ export function Footer() {
               className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary transition-colors"
               aria-label="Twitter"
             >
-              <Twitter className="w-5 h-5" />
+              <span className="text-xs">X</span>
             </a>
             <a
               href="#"
               className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary transition-colors"
               aria-label="Instagram"
             >
-              <Instagram className="w-5 h-5" />
+              <span className="text-xs">IG</span>
             </a>
             <a
               href="#"
               className="w-9 h-9 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-primary hover:border-primary transition-colors"
               aria-label="GitHub"
             >
-              <Github className="w-5 h-5" />
+              <span className="text-xs">GH</span>
             </a>
             <Link
               href="/dashboard"
