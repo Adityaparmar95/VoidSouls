@@ -18,7 +18,10 @@ import {
   ContextTag,
   FeedbackEntry,
   CreateFeedbackInput,
+  AuthEvent,
+  RegisteredAccount,
 } from "@/types";
+import { normalizeEmail, OWNER_EMAIL, userIdFromEmail } from "@/lib/auth";
 
 const DATA_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), "voidsouls-data")
@@ -27,6 +30,8 @@ const CHECKINS_FILE = path.join(DATA_DIR, "check-ins.json");
 const CIRCLES_FILE = path.join(DATA_DIR, "circles.json");
 const JOINED_CIRCLES_FILE = path.join(DATA_DIR, "joined-circles.json");
 const FEEDBACK_FILE = path.join(DATA_DIR, "feedback.json");
+const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
+const AUTH_EVENTS_FILE = path.join(DATA_DIR, "auth-events.json");
 
 const MOODS: MoodDescriptor[] = [
   {
@@ -365,6 +370,108 @@ export function getCrisisResources(): CrisisResource[] {
 }
 
 let feedbackEntries: FeedbackEntry[] = readJson(FEEDBACK_FILE, []);
+type StoredAccount = RegisteredAccount & { passwordHash?: string };
+let accounts: StoredAccount[] = readJson(ACCOUNTS_FILE, []);
+let authEvents: AuthEvent[] = readJson(AUTH_EVENTS_FILE, []);
+
+export function seedDemoCheckInsIfEmpty(userId: string): void {
+  const existing = checkIns.filter((c) => c.userId === userId);
+  if (existing.length > 0) return;
+
+  const now = Date.now();
+  const samples: CheckIn[] = [
+    {
+      id: generateId("checkin"),
+      userId,
+      mood: "hopeful",
+      tags: ["sleep", "academics"],
+      note: "Got 7 hours of sleep and finished one tough assignment earlier than expected.",
+      createdAt: new Date(now - 1000 * 60 * 60 * 36).toISOString(),
+    },
+    {
+      id: generateId("checkin"),
+      userId,
+      mood: "anxious",
+      tags: ["academics", "social"],
+      note: "Midterm syllabus felt massive today, used the 60s Calm Anchor before studying.",
+      createdAt: new Date(now - 1000 * 60 * 60 * 14).toISOString(),
+    },
+    {
+      id: generateId("checkin"),
+      userId,
+      mood: "grounded",
+      tags: ["health"],
+      note: "Took an evening walk without my phone — shoulders finally dropped.",
+      createdAt: new Date(now - 1000 * 60 * 60 * 3).toISOString(),
+    },
+  ];
+  checkIns = [...samples, ...checkIns];
+  writeJson(CHECKINS_FILE, checkIns);
+}
+
+export function findAccount(emailInput: string): (RegisteredAccount & { passwordHash?: string }) | null {
+  return accounts.find((account) => account.email === normalizeEmail(emailInput)) ?? null;
+}
+
+export function registerAccount(input: {
+  name: string;
+  email: string;
+  passwordHash: string;
+}): RegisteredAccount | null {
+  const email = normalizeEmail(input.email);
+  if (accounts.some((account) => account.email === email)) return null;
+  const now = new Date().toISOString();
+  const created: StoredAccount = {
+    userId: userIdFromEmail(email),
+    name: input.name.trim(),
+    email,
+    createdAt: now,
+    lastLoginAt: now,
+    passwordHash: input.passwordHash,
+  };
+  accounts = [created, ...accounts];
+  writeJson(ACCOUNTS_FILE, accounts);
+  const { passwordHash: _passwordHash, ...safeAccount } = created;
+  return safeAccount;
+}
+
+export function updateAccountLogin(emailInput: string): RegisteredAccount | null {
+  const email = normalizeEmail(emailInput);
+  const idx = accounts.findIndex((account) => account.email === email);
+  if (idx < 0) return null;
+  accounts[idx] = { ...accounts[idx], lastLoginAt: new Date().toISOString() };
+  writeJson(ACCOUNTS_FILE, accounts);
+  const { passwordHash: _passwordHash, ...safeAccount } = accounts[idx];
+  return safeAccount;
+}
+
+export function recordAuthEvent(input: {
+  eventType: "login" | "signup" | "demo";
+  userName: string;
+  userEmail: string;
+  emailDispatched: boolean;
+  deliveryNote: string;
+}): AuthEvent {
+  const evt: AuthEvent = {
+    id: generateId("auth"),
+    eventType: input.eventType,
+    userName: input.userName,
+    userEmail: input.userEmail,
+    notifyRecipient: process.env.OWNER_NOTIFY_EMAIL || OWNER_EMAIL,
+    emailDispatched: input.emailDispatched,
+    deliveryNote: input.deliveryNote,
+    createdAt: new Date().toISOString(),
+  };
+  authEvents = [evt, ...authEvents].slice(0, 50);
+  writeJson(AUTH_EVENTS_FILE, authEvents);
+  return evt;
+}
+
+export function getAuthEvents(): AuthEvent[] {
+  return [...authEvents].sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
 
 export function getFeedbackEntries(): FeedbackEntry[] {
   return [...feedbackEntries].sort(

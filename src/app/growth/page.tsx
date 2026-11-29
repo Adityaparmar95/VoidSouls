@@ -1,12 +1,18 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { ArrowLeft } from "lucide-react";
+import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
 import { getCheckIns, getMoods } from "@/lib/store";
 import { TimelinePanel } from "@/components/timeline-panel";
 
 export const dynamic = "force-dynamic";
 
-export default function GrowthPage() {
-  const checkIns = getCheckIns("demo_student");
+export default async function GrowthPage() {
+  const cookieStore = await cookies();
+  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const userId = session?.userId ?? "demo_student";
+
+  const checkIns = getCheckIns(userId);
   const moods = getMoods();
 
   return (
@@ -17,12 +23,12 @@ export default function GrowthPage() {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink transition-colors"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span>Back to workspace</span>
+          <span>Back to VoidSouls sanctuary</span>
         </Link>
       </div>
 
-      <h1 className="sr-only">Private growth timeline</h1>
-      <TimelinePanel checkIns={checkIns} moods={moods} />
+      <h1 className="sr-only">Account check-in timeline</h1>
+      <TimelinePanel userId={userId} checkIns={checkIns} moods={moods} />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   BatteryLow,
   CloudRain,
   Activity,
+  Wand2,
 } from "lucide-react";
 import { ModalDialog } from "@/components/modal-dialog";
 import { SpotlightCard } from "@/components/spotlight-card";
@@ -43,33 +44,43 @@ function formatCalmDate(iso: string): string {
 }
 
 interface TimelinePanelProps {
+  userId?: string;
   checkIns?: CheckIn[];
   moods?: MoodDescriptor[];
+  onAddedDemo?: (entries: CheckIn[]) => void;
 }
 
-export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
+export function TimelinePanel({
+  userId,
+  checkIns: propCheckIns,
+  onAddedDemo,
+}: TimelinePanelProps) {
   const { notify } = useToast();
   const consentSwitchId = useId();
   const waveGradId = useId();
 
-  const [fetchedCheckIns, setFetchedCheckIns] = useState<CheckIn[]>([]);
+  const [localCheckIns, setLocalCheckIns] = useState<CheckIn[]>(propCheckIns ?? []);
   const [moodFilter, setMoodFilter] = useState<MoodId | "all">("all");
   const [shareOpen, setShareOpen] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
+  const [seedingDemo, setSeedingDemo] = useState(false);
 
   React.useEffect(() => {
-    if (propCheckIns) return;
-    fetch("/api/check-ins?userId=demo_student")
+    if (propCheckIns) {
+      setLocalCheckIns(propCheckIns);
+      return;
+    }
+    fetch("/api/check-ins")
       .then((r) => r.json())
       .then((json) => {
         if (json.success && json.data?.checkIns) {
-          setFetchedCheckIns(json.data.checkIns);
+          setLocalCheckIns(json.data.checkIns);
         }
       })
       .catch(() => {});
   }, [propCheckIns]);
 
-  const entries = propCheckIns ?? fetchedCheckIns;
+  const entries = propCheckIns ?? localCheckIns;
 
   const filteredEntries = useMemo(() => {
     if (moodFilter === "all") return entries;
@@ -84,7 +95,9 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
     return recent
       .map((item, idx) => {
         const x =
-          recent.length === 1 ? width / 2 : (idx / (recent.length - 1)) * (width - 28) + 14;
+          recent.length === 1
+            ? width / 2
+            : (idx / (recent.length - 1)) * (width - 28) + 14;
         const level = MOOD_META[item.mood]?.level ?? 55;
         const y = height - (level / 100) * (height - 24) - 12;
         return `${x},${y}`;
@@ -92,18 +105,60 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
       .join(" ");
   }, [entries]);
 
+  const handleSeedDemoTimeline = async () => {
+    setSeedingDemo(true);
+    const samples: Array<{ mood: MoodId; tags: string[]; note: string }> = [
+      {
+        mood: "anxious",
+        tags: ["academics", "sleep"],
+        note: "Demo entry: Felt anxious before mock test — used slow exhales.",
+      },
+      {
+        mood: "grounded",
+        tags: ["health"],
+        note: "Demo entry: Walked outdoors for 15 minutes and felt steadier.",
+      },
+      {
+        mood: "hopeful",
+        tags: ["social"],
+        note: "Demo entry: Had an honest chat in a student circle.",
+      },
+    ];
+    try {
+      const created: CheckIn[] = [];
+      for (const s of samples) {
+        const res = await fetch("/api/check-ins", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: userId || undefined, ...s }),
+        });
+        const json = await res.json();
+        if (res.ok && json.success && json.data) {
+          created.push(json.data as CheckIn);
+        }
+      }
+      const merged = [...created.reverse(), ...entries];
+      setLocalCheckIns(merged);
+      onAddedDemo?.(merged);
+      notify("Loaded 3 sample reflections into your account timeline.", "success");
+    } catch {
+      notify("Could not add demo reflections.", "error");
+    } finally {
+      setSeedingDemo(false);
+    }
+  };
+
   const handleConfirmShare = () => {
     if (!consentChecked) return;
-    const summary = entries.slice(0, 5).map((entry) => [
-      `${formatCalmDate(entry.createdAt)} — ${MOOD_META[entry.mood]?.label ?? entry.mood}`,
-      entry.tags.length ? `Context: ${entry.tags.join(", ")}` : "",
-      entry.note ? `Note: ${entry.note}` : "",
-    ].filter(Boolean).join("\n")).join("\n\n");
-    const blob = new Blob([`MindSpace demo check-in summary\n\n${summary}\n\nThis file was created on your device. It has not been sent to anyone.`], { type: "text/plain;charset=utf-8" });
+    const summary = entries.slice(0, 5).map((entry) => {
+      const mood = MOOD_META[entry.mood]?.label ?? entry.mood;
+      return [`${new Date(entry.createdAt).toLocaleString()} — ${mood}`, entry.tags.length ? `Context: ${entry.tags.join(", ")}` : "", entry.note ? `Note: ${entry.note}` : ""].filter(Boolean).join("\n");
+    }).join("\n\n");
+    const blob = new Blob([`VoidSouls check-in summary\n\n${summary}\n\nThis file was created on your device. It has not been sent to anyone.`], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "mindspace-check-in-summary.txt";
+    link.download = "voidsouls-check-in-summary.txt";
     link.click();
     URL.revokeObjectURL(url);
     setShareOpen(false);
@@ -119,23 +174,35 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
             Resonance Spectrum
           </p>
           <h2 className="text-xl sm:text-2xl font-bold text-ink">
-            Your reflection timeline
+            Your account timeline
           </h2>
           <p className="text-sm text-ink-muted mt-1 max-w-prose">
-            Observe shifts gently over time without streak pressure, grades, or
-            comparison scores.
+            All check-ins saved under your signed-in account appear right here —
+            no streaks or guilt.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShareOpen(true)}
-          disabled={entries.length === 0}
-          className="min-h-[44px] px-4 py-2.5 rounded-xl border border-border-strong bg-surface-elevated text-ink text-sm font-semibold inline-flex items-center justify-center gap-2 hover:border-accent transition-colors disabled:opacity-50 cursor-pointer ms-tactile shrink-0"
-        >
-          <Share2 className="h-4 w-4 text-accent" aria-hidden="true" />
-          <span>Download summary</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={seedingDemo}
+            onClick={() => void handleSeedDemoTimeline()}
+            className="min-h-[42px] px-3.5 py-2 rounded-xl border border-border bg-accent-soft text-accent text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-accent hover:text-accent-contrast transition-colors disabled:opacity-60 cursor-pointer"
+          >
+            <Wand2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>{seedingDemo ? "Loading..." : "Load demo timeline"}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShareOpen(true)}
+            disabled={entries.length === 0}
+            className="min-h-[42px] px-4 py-2 rounded-xl border border-border-strong bg-surface-elevated text-ink text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 hover:border-accent transition-colors disabled:opacity-50 cursor-pointer ms-tactile shrink-0"
+          >
+            <Share2 className="h-4 w-4 text-accent" aria-hidden="true" />
+            <span>Download summary</span>
+          </button>
+        </div>
       </div>
 
       {entries.length > 0 ? (
@@ -146,7 +213,7 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
               Recent emotional wave ({Math.min(entries.length, 8)} entries)
             </span>
             <span className="font-mono text-[11px] text-ink-soft">
-              Private local signal
+              Demo data · local JSON storage
             </span>
           </div>
           <svg
@@ -220,10 +287,10 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
       </div>
 
       {filteredEntries.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border-strong p-8 text-center">
+        <div className="rounded-2xl border border-dashed border-border-strong p-8 text-center space-y-3">
           <p className="text-sm text-ink-muted">
-            No check-ins logged under this filter yet. Whenever you save one, it
-            appears here automatically.
+            No check-ins logged yet under this filter. Log one in Mood Check-in
+            or load the 3 demo reflections above.
           </p>
         </div>
       ) : (
@@ -295,7 +362,7 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
         titleId="consent-share-title"
         descriptionId="consent-share-desc"
         title="Download a check-in summary"
-        subtitle="Create a text file on this device to bring to a support conversation. Nothing is sent from MindSpace."
+        subtitle="Create a text file on this device to bring to a support conversation. Nothing is sent from this demo."
       >
         <div className="space-y-5">
           <div className="rounded-xl border border-border bg-surface-subtle/80 p-4 text-sm text-ink-muted space-y-2">
@@ -304,8 +371,8 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
               <span>Summary included ({entries.slice(0, 5).length} check-ins)</span>
             </div>
             <p className="text-xs leading-relaxed">
-              Includes mood signals, context tags, and notes from your five most
-              recent check-ins. Review the file before sharing it yourself.
+              Includes moods, context tags, and notes from your five latest
+              check-ins. Review the file before sharing it yourself.
             </p>
           </div>
 
@@ -322,7 +389,7 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
               className="ms-switch mt-0.5"
             />
             <span className="text-sm text-ink">
-              I understand this file may include personal notes and want to
+              I understand the file may include personal notes and want to
               download it to this device.
             </span>
           </label>
@@ -336,7 +403,7 @@ export function TimelinePanel({ checkIns: propCheckIns }: TimelinePanelProps) {
               }}
               className="min-h-[44px] px-4 py-2 rounded-xl border border-border bg-surface text-sm font-medium text-ink cursor-pointer"
             >
-              Keep private
+              Cancel
             </button>
             <button
               type="button"

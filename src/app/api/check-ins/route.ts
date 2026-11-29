@@ -1,11 +1,14 @@
 /**
- * MindSpace — Check-ins API
- * GET    /api/check-ins?userId=...   list check-ins (optionally filter by user)
+ * VoidSouls — Check-ins API
+ * GET    /api/check-ins?userId=...   list check-ins for active user
  * POST   /api/check-ins              create a new mood check-in
+ * DELETE /api/check-ins?userId=...   clear check-ins for active user
  */
 
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { z } from "zod";
+import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
 import {
   createCheckIn,
   clearCheckIns,
@@ -13,10 +16,10 @@ import {
   getMoods,
   getTags,
 } from "@/lib/store";
-import type { CreateCheckInInput, MoodId } from "@/types";
+import type { CreateCheckInInput } from "@/types";
 
 const createCheckInSchema = z.object({
-  userId: z.string().min(1, "userId is required"),
+  userId: z.string().min(1).optional(),
   mood: z.enum([
     "overwhelmed",
     "restless",
@@ -25,7 +28,8 @@ const createCheckInSchema = z.object({
     "drained",
     "anxious",
   ]),
-  tags: z.array(z.enum(["sleep", "academics", "social", "finances", "health"]))
+  tags: z
+    .array(z.enum(["sleep", "academics", "social", "finances", "health"]))
     .max(5)
     .optional()
     .default([]),
@@ -34,9 +38,15 @@ const createCheckInSchema = z.object({
 
 export const dynamic = "force-dynamic";
 
-export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const userId = searchParams.get("userId") || undefined;
+async function resolveActiveUserId(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  return session?.userId ?? null;
+}
+
+export async function GET() {
+  const userId = await resolveActiveUserId();
+  if (!userId) return NextResponse.json({ success: false, error: "Sign in to view check-ins." }, { status: 401 });
 
   const checkIns = getCheckIns(userId);
   const moods = getMoods();
@@ -46,14 +56,15 @@ export async function GET(request: Request) {
     success: true,
     data: { checkIns, moods, tags },
     count: checkIns.length,
+    userId,
     timestamp: new Date().toISOString(),
   });
 }
 
-export async function DELETE(request: Request) {
+export async function DELETE() {
   try {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId") || "demo_student";
+    const userId = await resolveActiveUserId();
+    if (!userId) return NextResponse.json({ success: false, error: "Sign in to manage check-ins." }, { status: 401 });
     const deleted = clearCheckIns(userId);
     return NextResponse.json({ success: true, deleted });
   } catch {
@@ -80,7 +91,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const input: CreateCheckInInput = parsed.data;
+    const userId = await resolveActiveUserId();
+    if (!userId) return NextResponse.json({ success: false, error: "Sign in to save a check-in." }, { status: 401 });
+    const input: CreateCheckInInput = {
+      userId,
+      mood: parsed.data.mood,
+      tags: parsed.data.tags,
+      note: parsed.data.note,
+    };
     const checkIn = createCheckIn(input);
 
     return NextResponse.json(
@@ -101,7 +119,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: "Unable to save check-in",
+        error: error instanceof Error ? error.message : "Failed to save check-in",
       },
       { status: 500 }
     );

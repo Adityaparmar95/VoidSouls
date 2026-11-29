@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { getFeedbackEntries } from "@/lib/store";
 import { FeedbackPanel } from "@/components/feedback-panel";
+import type { FeedbackEntry } from "@/types";
 
 export const dynamic = "force-dynamic";
 
 export default function FeedbackPage() {
-  const initialFeedback = getFeedbackEntries();
+  const initialFeedback: FeedbackEntry[] = [];
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">

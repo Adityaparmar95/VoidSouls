@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import "./globals.css";
+import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { ToastProvider } from "@/components/toast-region";
@@ -7,7 +9,7 @@ import { ToastProvider } from "@/components/toast-region";
 export const metadata: Metadata = {
   title: "VoidSouls — Emotional Resonance Sanctuary | Made by Aditya Parmar",
   description:
-    "VoidSouls — Luminous, privacy-first student well-being ecosystem made by Aditya Parmar. Interactive mood resonance, spatial student circles, personal timeline, and stepped care pathways.",
+    "A student wellbeing demo for mood check-ins, reflection, interest circles, support guidance, and care pathway previews.",
 };
 
 const COLOR_SCHEME_INIT_SCRIPT = `
@@ -28,11 +30,14 @@ const COLOR_SCHEME_INIT_SCRIPT = `
 })();
 `;
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const cookieStore = await cookies();
+  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+
   return (
     <html lang="en">
       <head>
@@ -54,7 +59,7 @@ export default function RootLayout({
         </a>
 
         <ToastProvider>
-          <Navbar />
+          <Navbar session={session} />
           <main id="main-content" className="flex-1 relative z-10">
             {children}
           </main>

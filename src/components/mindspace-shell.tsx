@@ -14,6 +14,7 @@ import {
   RotateCcw,
   ArrowRight,
   MessageSquareHeart,
+  Bot,
 } from "lucide-react";
 import {
   VoidSoulsLogo,
@@ -36,11 +37,13 @@ import type {
   FeedbackEntry,
   MoodDescriptor,
   MoodId,
+  SessionUser,
 } from "@/types";
 
 type TabId = "check-in" | "circles" | "timeline" | "care" | "feedback";
 
 interface MindSpaceShellProps {
+  session?: SessionUser | null;
   initialCheckIns: CheckIn[];
   initialCircles: Circle[];
   initialFeedback?: FeedbackEntry[];
@@ -53,8 +56,8 @@ interface MindSpaceShellProps {
 const TABS: Array<{ id: TabId; label: string; icon: React.ElementType }> = [
   { id: "check-in", label: "Mood Check-in", icon: Sparkles },
   { id: "circles", label: "Student Circles", icon: Users },
-  { id: "timeline", label: "Private Timeline", icon: Clock },
-  { id: "care", label: "Care & Helplines", icon: HeartHandshake },
+  { id: "timeline", label: "Timeline", icon: Clock },
+  { id: "care", label: "Care & Demos", icon: HeartHandshake },
   { id: "feedback", label: "Feedback", icon: MessageSquareHeart },
 ];
 
@@ -72,6 +75,7 @@ const INSTAGRAM_URL =
   "https://www.instagram.com/adityaparmar.95?fqnt=MnlmcXVzZ2R5dTJy";
 
 export function MindSpaceShell({
+  session = null,
   initialCheckIns,
   initialCircles,
   initialFeedback = [],
@@ -199,7 +203,11 @@ export function MindSpaceShell({
               <VoidSoulsLogo size={42} className="drop-shadow-md shrink-0" />
               <span className="inline-flex items-center gap-2 rounded-full border border-border-strong bg-surface-elevated px-3.5 py-1.5 text-xs font-semibold text-accent shadow-soft">
                 <Orbit className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>VoidSouls · Spatial Sanctuary</span>
+                <span>
+                  {session
+                    ? `Welcome, ${session.name}`
+                    : "VoidSouls · Spatial Sanctuary"}
+                </span>
               </span>
 
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-elevated/80 px-3 py-1.5 text-xs font-semibold text-ink-muted">
@@ -213,9 +221,9 @@ export function MindSpaceShell({
             </h1>
 
             <p className="text-sm sm:text-base text-ink-muted leading-relaxed max-w-xl">
-              Check in privately in twenty seconds, explore low-pressure peer
-              circles, or reset your nervous system with interactive 3D bio-calm
-              resonance — zero streaks, zero faculty visibility.
+              Check in with uplifting phrases and a guided support demo
+              companion, watch your Timeline adapt live, or try interactive Care
+              connection demos.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -224,17 +232,17 @@ export function MindSpaceShell({
                 onClick={() => jumpToTab("check-in")}
                 className="ms-shimmer-btn min-h-[46px] px-5 py-2.5 rounded-xl bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-600 text-white text-sm font-semibold inline-flex items-center gap-2 shadow-card hover:brightness-110 transition-all cursor-pointer ms-tactile"
               >
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
-                <span>Start 20s check-in</span>
+                <Bot className="h-4 w-4" aria-hidden="true" />
+                <span>Check-in &amp; Support AI</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => jumpToTab("circles")}
+                onClick={() => jumpToTab("care")}
                 className="min-h-[46px] px-4 py-2.5 rounded-xl border border-border-strong bg-surface-elevated text-ink text-sm font-semibold inline-flex items-center gap-2 hover:border-accent transition-colors cursor-pointer ms-tactile shadow-soft"
               >
-                <Users className="h-4 w-4 text-accent" aria-hidden="true" />
-                <span>Explore circles</span>
+                <HeartHandshake className="h-4 w-4 text-accent" aria-hidden="true" />
+                <span>Try Care Demos</span>
                 <ArrowRight className="h-3.5 w-3.5 text-ink-soft" aria-hidden="true" />
               </button>
             </div>
@@ -459,8 +467,10 @@ export function MindSpaceShell({
             className="ms-tabpanel-host"
           >
             <MoodCheckInPanel
+              userId={session?.userId}
               moods={moods}
               tags={tags}
+              recentCheckInsCount={checkIns.length}
               onMoodPreview={(m) => {
                 if (m) setPreviewMood(m);
               }}
@@ -468,6 +478,7 @@ export function MindSpaceShell({
                 setCheckIns((prev) => [saved, ...prev]);
                 setPreviewMood(saved.mood);
               }}
+              onOpenTimeline={() => jumpToTab("timeline")}
             />
           </div>
 
@@ -497,7 +508,12 @@ export function MindSpaceShell({
             tabIndex={0}
             className="ms-tabpanel-host"
           >
-            <TimelinePanel checkIns={checkIns} moods={moods} />
+            <TimelinePanel
+              userId={session?.userId}
+              checkIns={checkIns}
+              moods={moods}
+              onAddedDemo={(merged) => setCheckIns(merged)}
+            />
           </div>
 
           <div

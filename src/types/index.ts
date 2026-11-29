@@ -102,6 +102,32 @@ export interface CreateFeedbackInput {
   message: string;
 }
 
+export interface SessionUser {
+  userId: string;
+  name: string;
+  email: string;
+  signedInAt: string;
+}
+
+export interface RegisteredAccount {
+  userId: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  lastLoginAt: string;
+}
+
+export interface AuthEvent {
+  id: string;
+  eventType: "login" | "signup" | "demo";
+  userName: string;
+  userEmail: string;
+  notifyRecipient: string;
+  emailDispatched: boolean;
+  deliveryNote: string;
+  createdAt: string;
+}
+
 export interface ApiResponse<T = unknown> {
   success: boolean;
   data?: T;

@@ -29,7 +29,7 @@ export function Footer() {
                 </span>
               </div>
               <p className="text-xs text-ink-muted mt-0.5">
-                Zero streaks. Private by default. Built for student resonance.
+                Zero streaks. Demo storage is unencrypted; use fictional details.
               </p>
             </div>
           </div>
@@ -79,6 +79,9 @@ export function Footer() {
             </Link>
             <Link href="/circles" className="hover:text-ink transition-colors">
               Circles
+            </Link>
+            <Link href="/journal" className="hover:text-ink transition-colors">
+              Journal
             </Link>
             <Link href="/growth" className="hover:text-ink transition-colors">
               Timeline

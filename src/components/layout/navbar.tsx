@@ -6,7 +6,7 @@ import { Sparkles, Moon, Sun, User, Menu, X, Heart } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navLinks = [
-  { href: "#", label: "Home" },
+  { href: "/", label: "Home" },
   { href: "/check-in", label: "Check-in" },
   { href: "/circles", label: "Circles" },
   { href: "/journal", label: "Journal" },
@@ -34,7 +34,7 @@ export function Navbar() {
       >
         <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-6 lg:px-8">
           <Link
-            href="#"
+            href="/"
             className="flex items-center gap-3 text-xl font-display font-bold tracking-tight text-ink group"
           >
             <div className="relative flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-accent to-support p-1 group-hover:scale-105 transition-transform duration-500 shadow-lg shadow-accent/20">

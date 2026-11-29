@@ -1,20 +1,26 @@
+import { cookies } from "next/headers";
+import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
 import {
   getCareTiers,
   getCheckIns,
   getCircles,
   getCrisisResources,
-  getFeedbackEntries,
   getMoods,
   getTags,
 } from "@/lib/store";
 import { MindSpaceShell } from "@/components/mindspace-shell";
+import type { FeedbackEntry } from "@/types";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const initialCheckIns = getCheckIns("demo_student");
+export default async function HomePage() {
+  const cookieStore = await cookies();
+  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const activeUserId = session?.userId ?? "demo_student";
+
+  const initialCheckIns = getCheckIns(activeUserId);
   const initialCircles = getCircles();
-  const initialFeedback = getFeedbackEntries();
+  const initialFeedback: FeedbackEntry[] = [];
   const moods = getMoods();
   const tags = getTags();
   const careTiers = getCareTiers();
@@ -22,6 +28,7 @@ export default function HomePage() {
 
   return (
     <MindSpaceShell
+      session={session}
       initialCheckIns={initialCheckIns}
       initialCircles={initialCircles}
       initialFeedback={initialFeedback}

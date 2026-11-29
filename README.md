@@ -1,20 +1,6 @@
-# MindSpace
+# VoidSouls
 
-MindSpace is a student wellbeing prototype for gentle check-ins, interest circles, personal growth, and support resources. The product brief describes a longer-term platform; this repository currently contains a single Next.js web app and a small JSON-backed API.
-
-## What works in this prototype
-
-- Mood check-ins with optional context tags and notes
-- Browsing, creating, and joining interest circles
-- A growth timeline screen
-- Care tiers and a static India-focused support directory
-- API routes for check-ins, circles, care information, and health status
-
-## What is not implemented yet
-
-There is no sign-in, identity verification, authorization, encryption, moderation, counsellor booking, or real-time service. The demo uses a plain JSON file under `data/`; this is suitable only for local demos with fictional information. Do not deploy it with real student data. Serverless hosts such as Vercel do not provide durable writes to this file store.
-
-The PRD and project plan describe proposed product requirements and future architecture. They do not indicate that those systems already exist in this prototype.
+VoidSouls is a student wellbeing web prototype with email/password sign-in, daily mood check-ins, supportive reflection prompts, interest circles, a guided support chat demo, and interactive care pathway previews. The interface uses Next.js, React, TypeScript, Tailwind CSS, and Framer Motion. Its API runs in the same Next.js app.
 
 ## Run locally
 
@@ -25,25 +11,39 @@ npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The API is served by the same Next.js app, so no separate backend service or database is required for a local demo.
+Open [http://localhost:3000](http://localhost:3000), create an account with a fictional email, or sign in with the account you created previously. Passwords are hashed with scrypt. The account store and wellbeing entries are plain local JSON files under `data/` and are not encrypted.
 
-Optional environment settings are listed in `.env.example`. With no `NEXT_PUBLIC_API_BASE`, the browser uses the same-origin `/api` routes.
+## Prototype features
 
-## Routes
+- Sign-up and sign-in with email and password, signed HTTP-only session cookies, and sign-out
+- Mood and context check-ins with supportive follow-up phrases; saved entries appear in the account timeline
+- Example check-in scenarios and sample timeline entries
+- Interest circles and live demo states
+- Rule-based support chat that can suggest and apply a check-in draft; it is not an external AI service or clinical care
+- Interactive breathing, grounding, peer-match, and appointment previews; these previews do not contact real services
+- Support contact directory and crisis links
+- Optional owner email alerts on sign-up and sign-in
 
-| Page or endpoint | Purpose |
+## Email notifications
+
+The app records sign-in activity in `data/auth-events.json`. Sending an email to the project owner requires a Resend API key and a sender address accepted by your Resend account. Copy `.env.example` to `.env.local`, set `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `OWNER_NOTIFY_EMAIL`, then restart the app. The destination defaults to `mr.aditya9893@gmail.com`. Without a working mail configuration, the sign-in still succeeds and the login page says that email delivery is not configured.
+
+Sign-in activity includes the account name, email address, and time. Check-ins and chat messages are not included in these notifications.
+
+## Important limits
+
+This is a demo, not a production-ready mental health service. Email addresses are not verified, password recovery and rate limiting are not implemented, check-ins and accounts use unencrypted JSON files, and the support chat is a local rules-based demo. Care bookings and peer connections are simulations only. Do not use real or sensitive wellbeing information or deploy this prototype for a student pilot without replacing the file store, adding email verification and account recovery, securing production secrets, and reviewing the support and crisis flows with qualified local partners.
+
+## Main routes
+
+| Route | Purpose |
 | --- | --- |
-| `/` | MindSpace introduction |
-| `/check-in` | Record a mood check-in |
-| `/circles` | Browse, join, and create circles |
-| `/growth` | View the growth timeline prototype |
-| `/care` | Browse support tiers and crisis contacts |
-| `GET /api/health` | API and local-store status |
-| `GET, POST /api/check-ins` | List and create check-ins |
-| `GET, POST /api/circles` | List and create circles |
-| `PUT /api/circles/join` | Join a circle |
-| `GET /api/care` | Support tiers and crisis contacts |
+| `/login` | Create an account or sign in |
+| `/` | Wellbeing dashboard and check-in workspace |
+| `/check-in` | Daily mood check-in |
+| `/circles` | Interest circles |
+| `/growth` | Check-in timeline |
+| `/care` | Support pathway demonstrations and contacts |
+| `/feedback` | Send prototype feedback |
 
-## Before a real student pilot
-
-Replace the JSON store with a durable database, add authenticated users and per-user authorization, encrypt private data, add retention/export/delete controls, and review the crisis directory and escalation process with qualified local partners. See the PRD for the proposed product direction and `DEPLOY.md` for the prototype deployment caveats.
+The PRD describes the product direction and future architecture. It should not be read as a claim that production infrastructure or clinical services are implemented.
