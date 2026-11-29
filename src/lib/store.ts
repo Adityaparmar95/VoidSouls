@@ -5,6 +5,7 @@
  */
 
 import fs from "fs";
+import os from "os";
 import path from "path";
 import {
   CheckIn,
@@ -19,7 +20,9 @@ import {
   CreateFeedbackInput,
 } from "@/types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "voidsouls-data")
+  : path.join(process.cwd(), "data");
 const CHECKINS_FILE = path.join(DATA_DIR, "check-ins.json");
 const CIRCLES_FILE = path.join(DATA_DIR, "circles.json");
 const JOINED_CIRCLES_FILE = path.join(DATA_DIR, "joined-circles.json");
@@ -252,10 +255,14 @@ function readJson<T>(file: string, fallback: T): T {
 }
 
 function writeJson<T>(file: string, data: T): void {
-  ensureDataDir();
-  const tempFile = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), { encoding: "utf8", mode: 0o600 });
-  fs.renameSync(tempFile, file);
+  try {
+    ensureDataDir();
+    const tempFile = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tempFile, JSON.stringify(data, null, 2), { encoding: "utf8", mode: 0o600 });
+    fs.renameSync(tempFile, file);
+  } catch {
+    // Keep in-memory state active on read-only serverless filesystems
+  }
 }
 
 function generateId(prefix: string): string {
