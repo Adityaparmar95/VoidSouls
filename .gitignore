@@ -1,70 +1,39 @@
 # Dependencies
 node_modules/
-.pnpm/
-.turbo/
+.pnpm-store/
+
+# Next.js
+.next/
+.next-*/
+out/
+https:/
 
 # Build outputs
 dist/
 build/
-*.tsbuildinfo
 
-# Next.js
-.next/
-out/
+# Data directory (JSON persistence - ephemeral on serverless platforms)
+data/
+data/*.json
 
-# Expo / React Native
-apps/mobile/.expo/
-apps/mobile/android/app/build/
-apps/mobile/ios/Pods/
-apps/mobile/ios/*.xcworkspace/
-apps/mobile/ios/Build/
-apps/mobile/ios/*.xcodeproj/
-apps/mobile/ios/private/
-apps/mobile/ios/Runner/
-apps/mobile/ios/Flutter/
-apps/mobile/ios/Flutter.app/
-apps/mobile/ios/Flutter/Generated.xcconfig/
-apps/mobile/ios/Flutter/engine/
-apps/mobile/ios/Flutter/Plugins/
-apps/mobile/ios/.symlinks/
+# Environment files
+.env
+.env.local
+.env.production.local
 
 # IDE
 .idea/
 .vscode/
 *.swp
 *.swo
-*~
-.DS_Store
-Thumbs.db
-
-# Environment files
-.env
-.env.local
-.env.*.local
-!.env.example
-
-# Logs
-logs/
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Testing
-coverage/
-.nyc_output/
-
-# Misc
-*.pem
-*.key
-*.crt
-secrets/
-.vercel
-.netlify/
-.svelte-kit/
 
 # OS
 .DS_Store
 Thumbs.db
-desktop.ini
+
+# Logs
+*.log
+npm-debug.log*
+
+# TypeScript
+*.tsbuildinfo

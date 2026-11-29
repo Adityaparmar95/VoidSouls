@@ -1,132 +1,49 @@
 # MindSpace
 
-> Student-first emotional well-being & community ecosystem — monorepo
+MindSpace is a student wellbeing prototype for gentle check-ins, interest circles, personal growth, and support resources. The product brief describes a longer-term platform; this repository currently contains a single Next.js web app and a small JSON-backed API.
 
-[PROJECT_PLAN.md](./PROJECT_PLAN.md) | [STRUCTURE.md](./STRUCTURE.md)
+## What works in this prototype
 
----
+- Mood check-ins with optional context tags and notes
+- Browsing, creating, and joining interest circles
+- A growth timeline screen
+- Care tiers and a static India-focused support directory
+- API routes for check-ins, circles, care information, and health status
 
-## Overview
+## What is not implemented yet
 
-MindSpace is a student-first emotional well-being and community ecosystem designed for everyday life rather than isolated moments of crisis. It combines:
+There is no sign-in, identity verification, authorization, encryption, moderation, counsellor booking, or real-time service. The demo uses a plain JSON file under `data/`; this is suitable only for local demos with fictional information. Do not deploy it with real student data. Serverless hosts such as Vercel do not provide durable writes to this file store.
 
-- **Private self-reflection** (mood check-ins, guided journaling, growth timeline)
-- **Low-pressure community belonging** (interest circles, anti-vanity reactions)
-- **Campus experiences** (buddy discovery, events, collaborative challenges)
-- **Care pathways** (counsellor booking, consent-based handoff, crisis escalation)
+The PRD and project plan describe proposed product requirements and future architecture. They do not indicate that those systems already exist in this prototype.
 
-Built with a **Turborepo monorepo** using pnpm workspaces.
+## Run locally
 
----
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Mobile | React Native (Expo) + TypeScript + Reanimated |
-| Web Portals | Next.js + Tailwind CSS + Shadcn UI |
-| Backend | NestJS (Node.js) microservices |
-| Real-Time | Socket.io + Redis Pub/Sub |
-| Database | PostgreSQL (primary + encrypted journal store) |
-| Auth | Auth0 / Keycloak (SAML 2.0, OIDC, .edu verification) |
-| Search | Meilisearch |
-| AI | Gemini/Claude (reflection), DeBERTa/Llama-Guard (moderation), Presidio (PII) |
-| Cloud | AWS EKS / ECS Fargate |
-
----
-
-## Repository Structure
-
-```
-apps/          # Deployable applications (mobile, web portals)
-packages/      # Shared libraries (UI, config, types, utils, SDK)
-services/      # Backend microservices
-infrastructure/# Docker, Kubernetes, Terraform
-docs/          # Architecture, API, product, onboarding docs
-```
-
-See [STRUCTURE.md](./STRUCTURE.md) for the full directory map.
-
----
-
-## Getting Started
-
-### Prerequisites
-
-- Node.js >= 20
-- pnpm >= 9
-
-### 1. Install dependencies
+Requirements: Node.js 20 or newer and npm.
 
 ```bash
-pnpm install
+npm install
+npm run dev
 ```
 
-### 2. Set up environment
+Open [http://localhost:3000](http://localhost:3000). The API is served by the same Next.js app, so no separate backend service or database is required for a local demo.
 
-```bash
-cp .env.example .env
-# Edit .env with your local values
-```
+Optional environment settings are listed in `.env.example`. With no `NEXT_PUBLIC_API_BASE`, the browser uses the same-origin `/api` routes.
 
-### 3. Configure NeonDB (serverless PostgreSQL)
+## Routes
 
-1. Create a project at [Neon Console](https://console.neon.tech)
-2. Copy the connection string and paste it into `.env` as `DATABASE_URL`
-3. Create a second database for the encrypted journal store, paste as `ENCRYPTED_DB_URL`
-4. Optionally set up Upstash Redis at [Upstash Console](https://console.upstash.com) and paste as `REDIS_URL`
+| Page or endpoint | Purpose |
+| --- | --- |
+| `/` | MindSpace introduction |
+| `/check-in` | Record a mood check-in |
+| `/circles` | Browse, join, and create circles |
+| `/growth` | View the growth timeline prototype |
+| `/care` | Browse support tiers and crisis contacts |
+| `GET /api/health` | API and local-store status |
+| `GET, POST /api/check-ins` | List and create check-ins |
+| `GET, POST /api/circles` | List and create circles |
+| `PUT /api/circles/join` | Join a circle |
+| `GET /api/care` | Support tiers and crisis contacts |
 
-### 4. Run database migrations
+## Before a real student pilot
 
-```bash
-pnpm db:generate
-pnpm db:push
-```
-
-### 5. Start development servers
-
-```bash
-pnpm dev
-```
-
-This starts all apps and services in parallel via Turborepo.
-
----
-
-## Available Scripts
-
-| Script | Description |
-|--------|-------------|
-| `pnpm dev` | Start all apps & services in dev mode |
-| `pnpm build` | Build all packages and apps |
-| `pnpm lint` | Lint all workspaces |
-| `pnpm test` | Run tests across all workspaces |
-| `pnpm format` | Format code with Prettier |
-| `pnpm clean` | Clean node_modules and build artifacts |
-
----
-
-## Phased Roadmap
-
-| Phase | Focus | Timeline |
-|-------|-------|----------|
-| **Phase 1** | Campus Pilot — SSO, circles, check-ins, crisis directory | Months 1–3 |
-| **Phase 2** | Care & Campus Integration — booking, consent, events, buddy | Months 4–6 |
-| **Phase 3** | Scale & Institutional SaaS — analytics, moderation suite | Months 7–12 |
-
-See [PROJECT_PLAN.md](./PROJECT_PLAN.md) for full details.
-
----
-
-## Contributing
-
-1. Create a feature branch: `git checkout -b feature/your-feature`
-2. Make changes and run `pnpm lint` + `pnpm test`
-3. Open a pull request against `main`
-4. Follow the PR template in `.github/PULL_REQUEST_TEMPLATE.md`
-
----
-
-## License
-
-MIT License — see LICENSE file (to be added).
+Replace the JSON store with a durable database, add authenticated users and per-user authorization, encrypt private data, add retention/export/delete controls, and review the crisis directory and escalation process with qualified local partners. See the PRD for the proposed product direction and `DEPLOY.md` for the prototype deployment caveats.

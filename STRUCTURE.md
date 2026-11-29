@@ -36,7 +36,7 @@ mindspace/
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   │
-│   ├── web-student/            # Next.js — Student portal
+│   ├── web-mind-space/           # Next.js — Mind Space portal
 │   │   ├── src/
 │   │   │   ├── app/            # App Router (pages, layouts)
 │   │   │   ├── components/     # Page-specific components
@@ -50,10 +50,10 @@ mindspace/
 │   │   └── tsconfig.json
 │   │
 │   ├── web-counsellor/         # Next.js — Counsellor portal
-│   │   └── (same layout as web-student)
+│   │   └── (same layout as web-mind-space)
 │   │
 │   └── web-admin/              # Next.js — Campus admin portal
-│       └── (same layout as web-student)
+│       └── (same layout as web-mind-space)
 │
 ├── packages/
 │   ├── ui/                     # Shared shadcn/ui component library

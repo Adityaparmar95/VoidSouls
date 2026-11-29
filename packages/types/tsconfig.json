@@ -1,8 +1,0 @@
-{
-  "extends": "@repo/ts-config",
-  "compilerOptions": {
-    "declaration": true
-  },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
-}
