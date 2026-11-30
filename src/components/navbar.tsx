@@ -181,7 +181,7 @@ export function Navbar({ session = null, initialAuthEvents = [], canViewCreatorI
       <header className="ms-site-header">
         <div className="ms-site-header-inner">
           <div className="flex items-center gap-3">
-            <Link href={session ? "/" : "/login"} className="ms-brand">
+            <Link href="/" className="ms-brand">
               <VoidSoulsLogo size={36} className="ms-brand-mark-svg shrink-0" />
               <span className="flex items-baseline gap-0.5">
                 <span>Void</span>

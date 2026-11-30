@@ -9,6 +9,7 @@ import {
   getTags,
 } from "@/lib/store";
 import { MindSpaceShell } from "@/components/mindspace-shell";
+import { LandingPage } from "@/components/landing-page";
 import type { FeedbackEntry } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const cookieStore = await cookies();
   const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  if (!session) return <LandingPage />;
+
   const activeUserId = session?.userId ?? "demo_student";
 
   const initialCheckIns = getCheckIns(activeUserId);
