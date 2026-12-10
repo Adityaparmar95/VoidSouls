@@ -20,8 +20,19 @@ import {
   CreateFeedbackInput,
   AuthEvent,
   RegisteredAccount,
+  JournalEntryRecord,
+  JournalReflection,
+  CirclePost,
+  CirclePostTopic,
+  CircleReactionType,
 } from "@/types";
 import { normalizeEmail, OWNER_EMAIL, userIdFromEmail } from "@/lib/auth";
+import {
+  decryptAtRest,
+  decryptJsonAtRest,
+  encryptAtRest,
+  encryptJsonAtRest,
+} from "@/lib/crypto";
 import {
   createSupabaseServerClient,
   isSupabaseConfigured,
@@ -35,6 +46,7 @@ const CIRCLES_FILE = path.join(DATA_DIR, "circles.json");
 const JOINED_CIRCLES_FILE = path.join(DATA_DIR, "joined-circles.json");
 const FEEDBACK_FILE = path.join(DATA_DIR, "feedback.json");
 const JOURNAL_FILE = path.join(DATA_DIR, "journal.json");
+const CIRCLE_POSTS_FILE = path.join(DATA_DIR, "circle-posts.json");
 const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
 const AUTH_EVENTS_FILE = path.join(DATA_DIR, "auth-events.json");
 
@@ -150,12 +162,21 @@ const CARE_TIERS: CareTier[] = [
 const CRISIS_RESOURCES: CrisisResource[] = [
   {
     id: "tele-manas",
-    name: "Tele-MANAS (India)",
+    name: "Tele-MANAS (India / MH)",
     number: "14416",
-    hint: "Free · 24/7",
+    hint: "Govt Mental Health · Free 24/7",
     region: "IN",
     available247: true,
     sourceUrl: "https://telemanas.mohfw.gov.in/",
+  },
+  {
+    id: "connecting-pune",
+    name: "Connecting Trust (Pune)",
+    number: "+91 9922004305",
+    hint: "Pune Helpline · 12 PM – 8 PM",
+    region: "PUNE",
+    available247: false,
+    sourceUrl: "https://connectingngo.org/",
   },
   {
     id: "vandrevala",
@@ -168,20 +189,21 @@ const CRISIS_RESOURCES: CrisisResource[] = [
   },
   {
     id: "icall",
-    name: "iCall",
-    number: "9152987821",
-    hint: "Mon–Sat · see current hours",
+    name: "iCall (TISS Mumbai)",
+    number: "+91 9152987821",
+    hint: "Mon–Sat · 8 AM – 10 PM",
     region: "IN",
     available247: false,
-    sourceUrl: "https://icallhelpline.org/faqs/",
+    sourceUrl: "https://icallhelpline.org/",
   },
   {
-    id: "campus-security",
-    name: "Campus security",
-    number: "On-campus ext.",
-    hint: "Immediate",
-    region: "CAMPUS",
+    id: "aasra",
+    name: "AASRA Suicide Prevention",
+    number: "+91 9820466726",
+    hint: "Crisis Helpline · 24/7",
+    region: "IN",
     available247: true,
+    sourceUrl: "https://www.aasra.info/",
   },
 ];
 
@@ -519,7 +541,7 @@ export async function fetchCheckIns(userId: string): Promise<CheckIn[]> {
     const db = await getDbClient();
     const { data, error } = await db
       .from("check_ins")
-      .select("id, user_id, mood, tags, note, created_at")
+      .select("id, user_id, mood, energy, stress, tags, note, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error || !data) return getCheckIns(userId);
@@ -527,8 +549,10 @@ export async function fetchCheckIns(userId: string): Promise<CheckIn[]> {
       id: row.id,
       userId: row.user_id,
       mood: row.mood as CheckIn["mood"],
+      energy: typeof row.energy === "number" ? row.energy : 3,
+      stress: typeof row.stress === "number" ? row.stress : 3,
       tags: Array.isArray(row.tags) ? row.tags : [],
-      note: row.note ?? undefined,
+      note: row.note ? decryptAtRest(row.note) : undefined,
       createdAt: row.created_at,
     }));
   } catch {
@@ -537,19 +561,27 @@ export async function fetchCheckIns(userId: string): Promise<CheckIn[]> {
 }
 
 export async function saveCheckIn(input: CreateCheckInInput): Promise<CheckIn> {
-  if (!isSupabaseConfigured()) return createCheckIn(input);
+  if (!isSupabaseConfigured()) {
+    return createCheckIn({
+      ...input,
+      note: input.note,
+    });
+  }
   const db = await getDbClient();
   const id = generateId("checkin");
+  const encryptedNote = input.note ? encryptAtRest(input.note) : null;
   const { data, error } = await db
     .from("check_ins")
     .insert({
       id,
       user_id: input.userId,
       mood: input.mood,
+      energy: input.energy ?? 3,
+      stress: input.stress ?? 3,
       tags: input.tags ?? [],
-      note: input.note ?? null,
+      note: encryptedNote,
     })
-    .select("id, user_id, mood, tags, note, created_at")
+    .select("id, user_id, mood, energy, stress, tags, note, created_at")
     .single();
 
   if (error || !data) {
@@ -560,8 +592,10 @@ export async function saveCheckIn(input: CreateCheckInInput): Promise<CheckIn> {
     id: data.id,
     userId: data.user_id,
     mood: data.mood as CheckIn["mood"],
+    energy: typeof data.energy === "number" ? data.energy : 3,
+    stress: typeof data.stress === "number" ? data.stress : 3,
     tags: Array.isArray(data.tags) ? data.tags : [],
-    note: data.note ?? undefined,
+    note: data.note ? decryptAtRest(data.note) : undefined,
     createdAt: data.created_at,
   };
 }
@@ -773,35 +807,69 @@ export async function recordAuthEventRecord(input: {
   return recordAuthEvent(input);
 }
 
-export interface JournalEntryRecord {
-  id: string;
-  userId: string;
-  title: string;
-  content: string;
-  createdAt: string;
-}
-
 let localJournalEntries: JournalEntryRecord[] = readJson(JOURNAL_FILE, []);
+
+const DEFAULT_CIRCLE_POSTS: CirclePost[] = [
+  {
+    id: "cpost_seed_pune_exams",
+    authorAlias: "QuietFox-19",
+    topic: "Exam Stress",
+    body: "End-sem prep in Pune feels relentless tonight, so I shrank my goal to finishing just one chapter and sleeping before 1 AM.",
+    reactions: { hear_you: 7, strength: 5, relatable: 9 },
+    myReactions: [],
+    createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
+  },
+  {
+    id: "cpost_seed_late_night",
+    authorAlias: "NightOwl-42",
+    topic: "Late-Night Overthinking",
+    body: "Whenever 2 AM spirals start about placements, doing 60 seconds of slow exhales brings the noise down enough to rest.",
+    reactions: { hear_you: 6, strength: 8, relatable: 11 },
+    myReactions: [],
+    createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+  },
+  {
+    id: "cpost_seed_hostel_win",
+    authorAlias: "CedarLeaf-08",
+    topic: "Small Wins",
+    body: "Actually went for an evening walk around campus without checking my phone once. Small win, huge relief.",
+    reactions: { hear_you: 12, strength: 6, relatable: 7 },
+    myReactions: [],
+    createdAt: new Date(Date.now() - 1000 * 60 * 320).toISOString(),
+  },
+];
+
+let localCirclePosts: CirclePost[] = readJson(CIRCLE_POSTS_FILE, DEFAULT_CIRCLE_POSTS);
 
 export async function fetchJournalEntries(userId: string): Promise<JournalEntryRecord[]> {
   if (!isSupabaseConfigured()) {
     return localJournalEntries
       .filter((e) => e.userId === userId)
+      .map((e) => ({
+        ...e,
+        title: decryptAtRest(e.title),
+        content: decryptAtRest(e.content),
+        encryptedAtRest: true,
+      }))
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
   try {
     const db = await getDbClient();
     const { data, error } = await db
       .from("journal_entries")
-      .select("id, user_id, title, content, created_at")
+      .select("id, user_id, title, content, ai_reflection, created_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
     if (error || !data) return [];
     return data.map((row) => ({
       id: row.id,
       userId: row.user_id,
-      title: row.title,
-      content: row.content,
+      title: decryptAtRest(row.title),
+      content: decryptAtRest(row.content),
+      aiReflection: row.ai_reflection
+        ? decryptJsonAtRest<JournalReflection>(row.ai_reflection)
+        : null,
+      encryptedAtRest: true,
       createdAt: row.created_at,
     }));
   } catch {
@@ -814,17 +882,26 @@ export async function saveJournalEntry(input: {
   title: string;
   content: string;
 }): Promise<JournalEntryRecord> {
+  const encTitle = encryptAtRest(input.title);
+  const encContent = encryptAtRest(input.content);
+
   if (!isSupabaseConfigured()) {
     const entry: JournalEntryRecord = {
       id: generateId("journal"),
       userId: input.userId,
-      title: input.title,
-      content: input.content,
+      title: encTitle,
+      content: encContent,
+      aiReflection: null,
+      encryptedAtRest: true,
       createdAt: new Date().toISOString(),
     };
     localJournalEntries = [entry, ...localJournalEntries];
     writeJson(JOURNAL_FILE, localJournalEntries);
-    return entry;
+    return {
+      ...entry,
+      title: input.title,
+      content: input.content,
+    };
   }
   const db = await getDbClient();
   const id = generateId("journal");
@@ -833,10 +910,10 @@ export async function saveJournalEntry(input: {
     .insert({
       id,
       user_id: input.userId,
-      title: input.title,
-      content: input.content,
+      title: encTitle,
+      content: encContent,
     })
-    .select("id, user_id, title, content, created_at")
+    .select("id, user_id, title, content, ai_reflection, created_at")
     .single();
   if (error || !data) {
     throw new Error(error?.message || "Unable to save journal entry.");
@@ -844,9 +921,248 @@ export async function saveJournalEntry(input: {
   return {
     id: data.id,
     userId: data.user_id,
-    title: data.title,
-    content: data.content,
+    title: decryptAtRest(data.title),
+    content: decryptAtRest(data.content),
+    aiReflection: null,
+    encryptedAtRest: true,
     createdAt: data.created_at,
+  };
+}
+
+export async function saveJournalReflection(
+  entryId: string,
+  userId: string,
+  reflection: JournalReflection
+): Promise<JournalReflection> {
+  const encryptedReflection = encryptJsonAtRest(reflection);
+  if (!isSupabaseConfigured()) {
+    localJournalEntries = localJournalEntries.map((item) =>
+      item.id === entryId && item.userId === userId
+        ? { ...item, aiReflection: reflection }
+        : item
+    );
+    writeJson(JOURNAL_FILE, localJournalEntries);
+    return reflection;
+  }
+
+  const db = await getDbClient();
+  const { error } = await db
+    .from("journal_entries")
+    .update({ ai_reflection: encryptedReflection })
+    .eq("id", entryId)
+    .eq("user_id", userId);
+  if (error) {
+    throw new Error(error.message || "Could not store AI reflection.");
+  }
+  return reflection;
+}
+
+export async function fetchJournalEntryById(
+  entryId: string,
+  userId: string
+): Promise<JournalEntryRecord | null> {
+  if (!isSupabaseConfigured()) {
+    const found = localJournalEntries.find((e) => e.id === entryId && e.userId === userId);
+    if (!found) return null;
+    return {
+      ...found,
+      title: decryptAtRest(found.title),
+      content: decryptAtRest(found.content),
+      encryptedAtRest: true,
+    };
+  }
+  const db = await getDbClient();
+  const { data, error } = await db
+    .from("journal_entries")
+    .select("id, user_id, title, content, ai_reflection, created_at")
+    .eq("id", entryId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return {
+    id: data.id,
+    userId: data.user_id,
+    title: decryptAtRest(data.title),
+    content: decryptAtRest(data.content),
+    aiReflection: data.ai_reflection
+      ? decryptJsonAtRest<JournalReflection>(data.ai_reflection)
+      : null,
+    encryptedAtRest: true,
+    createdAt: data.created_at,
+  };
+}
+
+export async function fetchCirclePosts(userId?: string): Promise<CirclePost[]> {
+  if (!isSupabaseConfigured()) return localCirclePosts;
+  try {
+    const db = await getDbClient();
+    const { data: rows, error } = await db
+      .from("circle_posts")
+      .select("id, author_alias, topic, body, hear_you_count, strength_count, relatable_count, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error || !rows) return localCirclePosts;
+
+    const myMap = new Map<string, CircleReactionType[]>();
+    if (userId) {
+      const { data: reacts } = await db
+        .from("circle_post_reactions")
+        .select("post_id, reaction")
+        .eq("user_id", userId);
+      if (reacts) {
+        for (const r of reacts) {
+          const list = myMap.get(r.post_id) ?? [];
+          list.push(r.reaction as CircleReactionType);
+          myMap.set(r.post_id, list);
+        }
+      }
+    }
+
+    return rows.map((row) => ({
+      id: row.id,
+      authorAlias: row.author_alias,
+      topic: row.topic as CirclePostTopic,
+      body: row.body,
+      reactions: {
+        hear_you: row.hear_you_count ?? 0,
+        strength: row.strength_count ?? 0,
+        relatable: row.relatable_count ?? 0,
+      },
+      myReactions: myMap.get(row.id) ?? [],
+      createdAt: row.created_at,
+    }));
+  } catch {
+    return localCirclePosts;
+  }
+}
+
+export async function createCirclePostRecord(input: {
+  userId: string;
+  authorAlias: string;
+  topic: CirclePostTopic;
+  body: string;
+}): Promise<CirclePost> {
+  if (!isSupabaseConfigured()) {
+    const post: CirclePost = {
+      id: generateId("cpost"),
+      authorAlias: input.authorAlias,
+      topic: input.topic,
+      body: input.body,
+      reactions: { hear_you: 0, strength: 0, relatable: 0 },
+      myReactions: [],
+      createdAt: new Date().toISOString(),
+    };
+    localCirclePosts = [post, ...localCirclePosts];
+    writeJson(CIRCLE_POSTS_FILE, localCirclePosts);
+    return post;
+  }
+  const db = await getDbClient();
+  const id = generateId("cpost");
+  const { data, error } = await db
+    .from("circle_posts")
+    .insert({
+      id,
+      user_id: input.userId,
+      author_alias: input.authorAlias,
+      topic: input.topic,
+      body: input.body,
+    })
+    .select("id, author_alias, topic, body, hear_you_count, strength_count, relatable_count, created_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Could not post reflection.");
+  }
+
+  return {
+    id: data.id,
+    authorAlias: data.author_alias,
+    topic: data.topic as CirclePostTopic,
+    body: data.body,
+    reactions: {
+      hear_you: data.hear_you_count ?? 0,
+      strength: data.strength_count ?? 0,
+      relatable: data.relatable_count ?? 0,
+    },
+    myReactions: [],
+    createdAt: data.created_at,
+  };
+}
+
+export async function toggleCirclePostReactionRecord(
+  postId: string,
+  userId: string,
+  reaction: CircleReactionType
+): Promise<CirclePost | null> {
+  if (!isSupabaseConfigured()) {
+    const idx = localCirclePosts.findIndex((p) => p.id === postId);
+    if (idx < 0) return null;
+    const post = localCirclePosts[idx];
+    const has = post.myReactions.includes(reaction);
+    const nextMy = has
+      ? post.myReactions.filter((r) => r !== reaction)
+      : [...post.myReactions, reaction];
+    const nextPost: CirclePost = {
+      ...post,
+      reactions: {
+        ...post.reactions,
+        [reaction]: Math.max(0, post.reactions[reaction] + (has ? -1 : 1)),
+      },
+      myReactions: nextMy,
+    };
+    localCirclePosts[idx] = nextPost;
+    writeJson(CIRCLE_POSTS_FILE, localCirclePosts);
+    return nextPost;
+  }
+
+  const db = await getDbClient();
+  const { data: existing } = await db
+    .from("circle_post_reactions")
+    .select("post_id")
+    .eq("post_id", postId)
+    .eq("user_id", userId)
+    .eq("reaction", reaction)
+    .maybeSingle();
+
+  if (existing) {
+    await db
+      .from("circle_post_reactions")
+      .delete()
+      .eq("post_id", postId)
+      .eq("user_id", userId)
+      .eq("reaction", reaction);
+  } else {
+    const { error: insertErr } = await db
+      .from("circle_post_reactions")
+      .insert({ post_id: postId, user_id: userId, reaction });
+    if (insertErr) throw new Error(insertErr.message);
+  }
+
+  const { data: postRow } = await db
+    .from("circle_posts")
+    .select("id, author_alias, topic, body, hear_you_count, strength_count, relatable_count, created_at")
+    .eq("id", postId)
+    .maybeSingle();
+  if (!postRow) return null;
+
+  const { data: reacts } = await db
+    .from("circle_post_reactions")
+    .select("reaction")
+    .eq("post_id", postId)
+    .eq("user_id", userId);
+
+  return {
+    id: postRow.id,
+    authorAlias: postRow.author_alias,
+    topic: postRow.topic as CirclePostTopic,
+    body: postRow.body,
+    reactions: {
+      hear_you: postRow.hear_you_count ?? 0,
+      strength: postRow.strength_count ?? 0,
+      relatable: postRow.relatable_count ?? 0,
+    },
+    myReactions: (reacts ?? []).map((r) => r.reaction as CircleReactionType),
+    createdAt: postRow.created_at,
   };
 }
 

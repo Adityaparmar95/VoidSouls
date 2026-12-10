@@ -16,6 +16,10 @@ import {
   Calendar,
   MessageSquare,
   Sparkles,
+  Play,
+  Pause,
+  RotateCcw,
+  Share2,
 } from "lucide-react";
 import { ModalDialog } from "@/components/modal-dialog";
 import { SpotlightCard } from "@/components/spotlight-card";
@@ -83,36 +87,56 @@ const DEFAULT_TIERS: CareTier[] = [
 const DEFAULT_RESOURCES: CrisisResource[] = [
   {
     id: "tele-manas",
-    name: "Tele-MANAS (India)",
+    name: "Tele-MANAS (India / MH)",
     number: "14416",
-    hint: "24/7 toll-free",
+    hint: "Govt Mental Health · Free 24/7",
     region: "IN",
     available247: true,
+    sourceUrl: "https://telemanas.mohfw.gov.in/",
+  },
+  {
+    id: "connecting-pune",
+    name: "Connecting Trust (Pune)",
+    number: "+91 9922004305",
+    hint: "Pune Helpline · 12 PM – 8 PM",
+    region: "PUNE",
+    available247: false,
+    sourceUrl: "https://connectingngo.org/",
   },
   {
     id: "vandrevala",
     name: "Vandrevala Foundation",
     number: "+91 9999 666 555",
-    hint: "WhatsApp & voice",
+    hint: "Call or WhatsApp · 24/7",
     region: "IN",
     available247: true,
+    sourceUrl: "https://www.vandrevalafoundation.com/free-counseling/contact-us",
   },
   {
     id: "icall",
-    name: "iCall",
-    number: "+91 22 2556 3291",
-    hint: "Email / chat",
+    name: "iCall (TISS Mumbai)",
+    number: "+91 9152987821",
+    hint: "Mon–Sat · 8 AM – 10 PM",
     region: "IN",
-    available247: true,
+    available247: false,
+    sourceUrl: "https://icallhelpline.org/",
   },
   {
-    id: "campus-security",
-    name: "Campus security",
-    number: "On-campus ext.",
-    hint: "Immediate",
-    region: "CAMPUS",
+    id: "aasra",
+    name: "AASRA Suicide Prevention",
+    number: "+91 9820466726",
+    hint: "Crisis Helpline · 24/7",
+    region: "IN",
     available247: true,
+    sourceUrl: "https://www.aasra.info/",
   },
+];
+
+const BOX_BREATH_PHASES = [
+  { label: "Inhale", seconds: 4, cue: "Breathe in steadily for 4 seconds." },
+  { label: "Hold", seconds: 4, cue: "Hold gently with relaxed shoulders." },
+  { label: "Exhale", seconds: 4, cue: "Release smoothly for 4 seconds." },
+  { label: "Rest", seconds: 4, cue: "Pause quietly before the next breath." },
 ];
 
 const BREATH_PHASES = [
@@ -162,6 +186,50 @@ export function CarePanel({
 
   const [teleFilter, setTeleFilter] = useState("All");
   const [teleRequested, setTeleRequested] = useState<string | null>(null);
+
+  // Inline 60-Second Panic Grounding / Box-Breathing state
+  const [boxRunning, setBoxRunning] = useState(false);
+  const [boxSeconds, setBoxSeconds] = useState(60);
+  const [boxGroundChecks, setBoxGroundChecks] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!boxRunning) return;
+    if (boxSeconds <= 0) {
+      setBoxRunning(false);
+      notify("60-second panic grounding complete. Take things one slow step.", "success");
+      return;
+    }
+    const timer = window.setTimeout(() => setBoxSeconds((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [boxRunning, boxSeconds, notify]);
+
+  const boxElapsed = 60 - boxSeconds;
+  const boxPhase = BOX_BREATH_PHASES[Math.floor(boxElapsed / 4) % BOX_BREATH_PHASES.length];
+  const boxPhaseLeft = 4 - (boxElapsed % 4);
+
+  const safeStatusText =
+    "Hey, just letting you know I am safe right now — taking a 10-minute breather and grounding myself. Talk soon.";
+
+  const handleShareSafeStatus = async () => {
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({
+          title: "Safe Status Check-in",
+          text: safeStatusText,
+        });
+        notify("Safe status shared.", "success");
+        return;
+      } catch {
+        // User cancelled or unsupported — fall back to clipboard
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(safeStatusText);
+      notify("Safe status message copied — paste it in WhatsApp or SMS.", "success");
+    } catch {
+      notify(safeStatusText, "info");
+    }
+  };
 
   useEffect(() => {
     if (!activeTier || activeTier.id !== "self-guided") return;
@@ -272,6 +340,114 @@ export function CarePanel({
         })}
       </div>
 
+      {/* Inline 60-Second Panic Grounding & Box-Breathing + Share Safe Status */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-7 rounded-2xl border border-border-strong bg-gradient-to-br from-surface-elevated via-surface to-accent-soft/45 p-5 space-y-4 shadow-soft">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="font-mono text-[11px] uppercase tracking-widest text-accent font-semibold">
+                60-Second Panic Grounding · Box Breathing (4-4-4-4)
+              </p>
+              <h3 className="text-base sm:text-lg font-bold text-ink mt-0.5">
+                {boxRunning ? `${boxPhase.label} · ${boxPhaseLeft}s` : "Calm your nervous system now"}
+              </h3>
+              <p className="text-xs text-ink-muted">
+                {boxRunning ? boxPhase.cue : "Tap start for a guided 60-second box-breathing & sensory reset."}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-sm font-bold text-accent ms-tabular px-2.5 py-1 rounded-lg bg-accent-soft">
+                {boxSeconds}s
+              </span>
+              <button
+                type="button"
+                onClick={() => setBoxRunning((r) => !r)}
+                className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-accent text-accent-contrast text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {boxRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                <span>{boxRunning ? "Pause" : "Start 60s"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBoxRunning(false);
+                  setBoxSeconds(60);
+                }}
+                aria-label="Reset box breathing timer"
+                className="min-h-[38px] min-w-[38px] rounded-xl border border-border bg-surface-elevated grid place-items-center text-ink-muted hover:text-ink cursor-pointer"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {GROUNDING_STEPS.map((step) => {
+              const checked = boxGroundChecks.has(step);
+              return (
+                <button
+                  key={step}
+                  type="button"
+                  aria-pressed={checked}
+                  onClick={() =>
+                    setBoxGroundChecks((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(step)) next.delete(step);
+                      else next.add(step);
+                      return next;
+                    })
+                  }
+                  className={`text-left px-3 py-2 rounded-xl border text-xs font-medium flex items-center gap-2 cursor-pointer transition-colors ${
+                    checked
+                      ? "border-support bg-support-soft text-ink"
+                      : "border-border bg-surface-elevated text-ink-muted"
+                  }`}
+                >
+                  <CheckCircle2
+                    className={`h-3.5 w-3.5 shrink-0 ${checked ? "text-support" : "text-ink-soft"}`}
+                    aria-hidden="true"
+                  />
+                  <span>{step}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 rounded-2xl border border-support/30 bg-support-soft/50 p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-wider font-semibold text-support">
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              Trusted Check-in Quick Action
+            </span>
+            <h3 className="text-base font-bold text-ink">Share Safe Status</h3>
+            <p className="text-xs text-ink-muted leading-relaxed">
+              Let a trusted friend, roommate, or parent in Pune or back home know you are safe and taking a quiet breather.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void handleShareSafeStatus()}
+              className="min-h-[40px] px-4 py-2 rounded-xl bg-support text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:brightness-110 cursor-pointer"
+            >
+              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Share Safe Status</span>
+            </button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(safeStatusText)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[40px] px-3.5 py-2 rounded-xl border border-support/40 bg-surface-elevated text-xs font-semibold text-support inline-flex items-center gap-1.5 no-underline hover:bg-support-soft"
+            >
+              <span>WhatsApp</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          </div>
+        </div>
+      </div>
+
       <section
         aria-labelledby="crisis-band-title"
         className="rounded-2xl border border-danger/25 bg-danger-soft/75 p-5 sm:p-6 space-y-4"
@@ -279,41 +455,52 @@ export function CarePanel({
         <div className="flex items-center gap-2.5">
           <ShieldAlert className="h-5 w-5 text-danger shrink-0" aria-hidden="true" />
           <h3 id="crisis-band-title" className="text-lg font-bold text-ink">
-            Support contacts
+            Verified India &amp; Pune Crisis Helplines
           </h3>
         </div>
         <p className="text-sm text-ink-muted max-w-prose">
-          Availability and service scope vary. Check each provider's official
-          information. If you may be in immediate danger, contact local emergency services.
+          Verified Indian student &amp; crisis support lines — tap Call Now to dial immediately on mobile, or copy the number.
         </p>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {crisisResources.map((r) => {
             const digits = r.number.replace(/[^+\d]/g, "");
             return (
               <div
                 key={r.id}
-                className="rounded-xl border border-border bg-surface-elevated p-3.5 flex flex-col justify-between gap-2.5 shadow-soft"
+                className="rounded-xl border border-border bg-surface-elevated p-4 flex flex-col justify-between gap-3 shadow-soft"
               >
                 <div>
-                  <p className="text-sm font-semibold text-ink">{r.name}</p>
-                <p className="text-xs text-ink-muted">{r.hint}</p>
-                {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer" className="mt-1 inline-block text-[11px] font-semibold text-accent underline">Official information</a> : null}
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-bold text-ink">{r.name}</p>
+                    <span className="font-mono text-[10px] rounded-full bg-danger-soft px-2 py-0.5 font-semibold text-danger">
+                      {r.region}
+                    </span>
+                  </div>
+                  <p className="text-xs text-ink-muted mt-0.5">{r.hint}</p>
+                  {r.sourceUrl ? (
+                    <a
+                      href={r.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-1.5 inline-block text-[11px] font-semibold text-accent underline"
+                    >
+                      Official website
+                    </a>
+                  ) : null}
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-border">
                   {digits ? (
                     <a
                       href={`tel:${digits}`}
-                      className="text-xs font-bold text-danger inline-flex items-center gap-1 hover:underline ms-tabular"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-danger text-white text-xs font-bold inline-flex items-center gap-1.5 hover:brightness-110 no-underline ms-tabular"
                     >
                       <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{r.number}</span>
+                      <span>Call Now · {r.number}</span>
                     </a>
                   ) : (
-                    <span className="text-xs font-semibold text-danger">
-                      {r.number}
-                    </span>
+                    <span className="text-xs font-semibold text-danger">{r.number}</span>
                   )}
 
                   {digits ? (

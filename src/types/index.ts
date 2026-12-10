@@ -1,5 +1,5 @@
 /**
- * MindSpace — Shared TypeScript Types
+ * VoidSouls — Shared TypeScript Types
  * Single source of truth for all frontend/backend data shapes.
  */
 
@@ -30,6 +30,8 @@ export interface CheckIn {
   id: string;
   userId: string;
   mood: MoodId;
+  energy?: number;
+  stress?: number;
   tags: string[];
   note?: string;
   createdAt: string;
@@ -38,8 +40,50 @@ export interface CheckIn {
 export interface CreateCheckInInput {
   userId: string;
   mood: MoodId;
+  energy?: number;
+  stress?: number;
   tags?: string[];
   note?: string;
+}
+
+export interface JournalReflection {
+  triggers: string[];
+  distortion: string;
+  reframe: string;
+  nextStep: string;
+  generatedAt: string;
+}
+
+export interface JournalEntryRecord {
+  id: string;
+  userId: string;
+  title: string;
+  content: string;
+  aiReflection?: JournalReflection | null;
+  encryptedAtRest?: boolean;
+  createdAt: string;
+}
+
+export type CirclePostTopic =
+  | "Exam Stress"
+  | "Loneliness"
+  | "Late-Night Overthinking"
+  | "Small Wins";
+
+export type CircleReactionType = "hear_you" | "strength" | "relatable";
+
+export interface CirclePost {
+  id: string;
+  authorAlias: string;
+  topic: CirclePostTopic;
+  body: string;
+  reactions: {
+    hear_you: number;
+    strength: number;
+    relatable: number;
+  };
+  myReactions: CircleReactionType[];
+  createdAt: string;
 }
 
 export interface Circle {
@@ -106,6 +150,7 @@ export interface SessionUser {
   userId: string;
   name: string;
   email: string;
+  alias?: string;
   signedInAt: string;
 }
 
@@ -126,18 +171,4 @@ export interface AuthEvent {
   emailDispatched: boolean;
   deliveryNote: string;
   createdAt: string;
-}
-
-export interface ApiResponse<T = unknown> {
-  success: boolean;
-  data?: T;
-  error?: string;
-  timestamp: string;
-}
-
-export interface PaginatedResponse<T> extends ApiResponse<T[]> {
-  page: number;
-  limit: number;
-  total: number;
-  hasMore: boolean;
 }

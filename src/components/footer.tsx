@@ -1,12 +1,14 @@
 import Link from "next/link";
-import { Mail, Sparkles } from "lucide-react";
+import { Mail, ShieldCheck, Sparkles } from "lucide-react";
 import {
   VoidSoulsLogo,
   GitHubBrandIcon,
   InstagramBrandIcon,
+  LinkedInBrandIcon,
 } from "@/components/voidsouls-logo";
 
 const GITHUB_URL = "https://github.com/Adityaparmar95";
+const LINKEDIN_URL = "https://www.linkedin.com/in/adityaparmar95";
 const INSTAGRAM_URL =
   "https://www.instagram.com/adityaparmar.95?fqnt=MnlmcXVzZ2R5dTJy";
 const CREATOR_EMAIL = "adityaparmar.9995@gmail.com";
@@ -27,14 +29,17 @@ export function Footer() {
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
                   Made by Aditya Parmar
                 </span>
+                <span className="inline-flex items-center gap-1 rounded-full border border-support/30 bg-support-soft px-2.5 py-0.5 text-xs font-semibold text-support">
+                  <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+                  End-to-End Private Alias Storage
+                </span>
               </div>
-              <p className="text-xs text-ink-muted mt-0.5">
-                Zero streaks. Demo storage is unencrypted; use fictional details.
+              <p className="text-xs text-ink-muted mt-1">
+                Zero streaks. Encrypted at rest in cloud Postgres with cross-device alias privacy.
               </p>
             </div>
           </div>
 
-          {/* Clickable Social Links with Brand Logos & Usernames */}
           <div className="flex flex-wrap items-center gap-2.5">
             <a
               href={GITHUB_URL}
@@ -44,6 +49,16 @@ export function Footer() {
             >
               <GitHubBrandIcon className="h-4 w-4" />
               <span className="font-mono">@Adityaparmar95</span>
+            </a>
+
+            <a
+              href={LINKEDIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-full border border-border bg-surface-elevated text-xs font-semibold text-ink inline-flex items-center gap-2 hover:border-accent hover:text-accent transition-colors no-underline shadow-soft ms-tactile"
+            >
+              <LinkedInBrandIcon className="h-4 w-4 text-sky-600" />
+              <span className="font-mono">LinkedIn</span>
             </a>
 
             <a

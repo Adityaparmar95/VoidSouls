@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getServerSession } from "@/lib/session";
-import { fetchCheckIns, getMoods } from "@/lib/store";
+import { fetchCheckIns, fetchJournalEntries, getMoods } from "@/lib/store";
 import { TimelinePanel } from "@/components/timeline-panel";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +10,10 @@ export default async function GrowthPage() {
   const session = await getServerSession();
   const userId = session?.userId ?? "demo_student";
 
-  const checkIns = await fetchCheckIns(userId);
+  const [checkIns, journalEntries] = await Promise.all([
+    fetchCheckIns(userId),
+    fetchJournalEntries(userId),
+  ]);
   const moods = getMoods();
 
   return (
@@ -26,7 +29,12 @@ export default async function GrowthPage() {
       </div>
 
       <h1 className="sr-only">Account check-in timeline</h1>
-      <TimelinePanel userId={userId} checkIns={checkIns} moods={moods} />
+      <TimelinePanel
+        userId={userId}
+        checkIns={checkIns}
+        journalEntries={journalEntries}
+        moods={moods}
+      />
     </div>
   );
 }

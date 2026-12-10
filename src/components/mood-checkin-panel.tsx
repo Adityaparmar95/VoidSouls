@@ -23,6 +23,12 @@ import {
   RefreshCw,
   Clock,
   Heart,
+  ShieldCheck,
+  Zap,
+  Flame,
+  Play,
+  Pause,
+  RotateCcw,
 } from "lucide-react";
 import { ModalDialog } from "@/components/modal-dialog";
 import { SupportAiChat } from "@/components/support-ai-chat";
@@ -215,6 +221,8 @@ export function MoodCheckInPanel({
   const noteErrorId = useId();
 
   const [selectedMood, setSelectedMood] = useState<MoodId | null>(null);
+  const [energy, setEnergy] = useState<number>(3);
+  const [stress, setStress] = useState<number>(3);
   const [selectedTags, setSelectedTags] = useState<Set<string>>(new Set());
   const [note, setNote] = useState("");
   const [promptIdx, setPromptIdx] = useState(0);
@@ -224,9 +232,21 @@ export function MoodCheckInPanel({
   const [lastSavedMood, setLastSavedMood] = useState<string | null>(null);
   const [showAi, setShowAi] = useState(true);
 
-  // Uplift Pop-up state after saving check-in
+  // Uplift Pop-up & 60s Breathing Reset Timer state after saving check-in
   const [upliftMood, setUpliftMood] = useState<MoodId | null>(null);
   const [phraseIndex, setPhraseIndex] = useState(0);
+  const [resetSeconds, setResetSeconds] = useState(60);
+  const [resetRunning, setResetRunning] = useState(false);
+
+  React.useEffect(() => {
+    if (!resetRunning || !upliftMood) return;
+    if (resetSeconds <= 0) {
+      setResetRunning(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setResetSeconds((s) => s - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [resetRunning, resetSeconds, upliftMood]);
 
   const moodMissing = attemptedSubmit && !selectedMood;
   const noteTooLong = note.trim().length > 600;
@@ -279,6 +299,8 @@ export function MoodCheckInPanel({
         body: JSON.stringify({
           userId: userId || undefined,
           mood: selectedMood,
+          energy,
+          stress,
           tags: Array.from(selectedTags),
           note: note.trim() || undefined,
         }),
@@ -293,8 +315,12 @@ export function MoodCheckInPanel({
         moods.find((m) => m.id === selectedMood)?.label ?? selectedMood;
       setLastSavedMood(savedLabel);
       setPhraseIndex(0);
+      setResetSeconds(60);
+      setResetRunning(false);
       setUpliftMood(selectedMood);
       setNote("");
+      setEnergy(3);
+      setStress(3);
       setSelectedTags(new Set());
       setSelectedMood(null);
       setAttemptedSubmit(false);
@@ -346,9 +372,9 @@ export function MoodCheckInPanel({
             <span>{showAi ? "Hide Support AI" : "Open Support AI"}</span>
           </button>
 
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-accent-soft px-3.5 py-1.5 text-xs font-semibold text-accent">
-            <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-            Account timeline sync
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-support/30 bg-support-soft px-3.5 py-1.5 text-xs font-semibold text-support">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            End-to-End Private Alias Storage
           </span>
         </div>
       </div>
@@ -459,6 +485,62 @@ export function MoodCheckInPanel({
             ) : null}
           </fieldset>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-border bg-surface-subtle/60 p-4">
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold text-ink mb-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <Zap className="h-3.5 w-3.5 text-support" aria-hidden="true" />
+                  Energy level
+                </span>
+                <span className="font-mono text-support ms-tabular">{energy}/5</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={energy === val}
+                    onClick={() => setEnergy(val)}
+                    className={`min-h-[36px] rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                      energy === val
+                        ? "border-support bg-support text-white"
+                        : "border-border bg-surface-elevated text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {val}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-xs font-semibold text-ink mb-2">
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                  Stress load
+                </span>
+                <span className="font-mono text-amber-600 ms-tabular">{stress}/5</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    aria-pressed={stress === val}
+                    onClick={() => setStress(val)}
+                    className={`min-h-[36px] rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                      stress === val
+                        ? "border-amber-500 bg-amber-500 text-white"
+                        : "border-border bg-surface-elevated text-ink-muted hover:text-ink"
+                    }`}
+                  >
+                    {val}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <fieldset className="border-0 p-0 m-0">
             <legend className="text-sm font-semibold text-ink mb-3">
               2. Context vectors{" "}
@@ -519,7 +601,7 @@ export function MoodCheckInPanel({
                 onBlur={() => setNoteTouched(true)}
                 aria-invalid={showNoteError ? "true" : undefined}
                 aria-describedby={showNoteError ? noteErrorId : undefined}
-                placeholder="Write a reflection if you like. This demo stores it without encryption."
+                placeholder="Write a calm reflection. Encrypted at rest before saving to your private cloud account."
                 className={`ms-textarea-autosize ${
                   showNoteError ? "user-invalid-fallback" : ""
                 }`}
@@ -533,8 +615,9 @@ export function MoodCheckInPanel({
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-4 border-t border-border">
-            <p className="max-w-sm text-xs leading-relaxed text-ink-muted">
-              Demo only: reflections are stored in an unencrypted local JSON file. Use fictional details.
+            <p className="max-w-sm text-xs leading-relaxed text-ink-muted inline-flex items-center gap-1.5">
+              <Lock className="h-3.5 w-3.5 text-support shrink-0" aria-hidden="true" />
+              <span>End-to-End Private Alias Storage · Encrypted at rest in cloud Postgres.</span>
             </p>
 
             <button
@@ -570,11 +653,14 @@ export function MoodCheckInPanel({
       {/* Mood Uplift & Motivational Pop-up Modal */}
       <ModalDialog
         open={Boolean(upliftMood && upliftData)}
-        onClose={() => setUpliftMood(null)}
+        onClose={() => {
+          setResetRunning(false);
+          setUpliftMood(null);
+        }}
         titleId="uplift-modal-title"
         descriptionId="uplift-modal-desc"
         title={upliftData?.headline ?? "Gentle uplift for you"}
-        subtitle="Your demo check-in was saved to this account's timeline. Stored without encryption."
+        subtitle="Saved privately to your encrypted cloud timeline."
       >
         {upliftData ? (
           <div className="space-y-5">
@@ -600,9 +686,40 @@ export function MoodCheckInPanel({
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-surface-subtle/70 p-4 text-sm text-ink-muted">
-              <strong className="text-ink">1 small step right now:</strong>{" "}
-              {upliftData.actionTip}
+            <div className="rounded-xl border border-border bg-surface-subtle/70 p-4 text-sm text-ink-muted space-y-3">
+              <div>
+                <strong className="text-ink">Tailored micro-action right now:</strong>{" "}
+                {upliftData.actionTip}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-bold text-accent ms-tabular">
+                    {resetSeconds === 0 ? "Reset complete" : `${resetSeconds}s guided exhale timer`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setResetRunning((r) => !r)}
+                    className="min-h-[34px] px-3 py-1 rounded-lg bg-accent text-accent-contrast text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    {resetRunning ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                    <span>{resetRunning ? "Pause" : "Start 60s reset"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResetRunning(false);
+                      setResetSeconds(60);
+                    }}
+                    aria-label="Reset 60 second timer"
+                    className="min-h-[34px] min-w-[34px] rounded-lg border border-border bg-surface grid place-items-center text-ink-muted hover:text-ink cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-border">

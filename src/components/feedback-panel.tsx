@@ -16,6 +16,7 @@ import {
   VoidSoulsLogo,
   GitHubBrandIcon,
   InstagramBrandIcon,
+  LinkedInBrandIcon,
 } from "@/components/voidsouls-logo";
 import { SpotlightCard } from "@/components/spotlight-card";
 import { useToast } from "@/components/toast-region";
@@ -23,6 +24,7 @@ import type { FeedbackEntry } from "@/types";
 
 const CREATOR_EMAIL = "adityaparmar.9995@gmail.com";
 const GITHUB_URL = "https://github.com/Adityaparmar95";
+const LINKEDIN_URL = "https://www.linkedin.com/in/adityaparmar95";
 const INSTAGRAM_URL =
   "https://www.instagram.com/adityaparmar.95?fqnt=MnlmcXVzZ2R5dTJy";
 
@@ -170,7 +172,7 @@ export function FeedbackPanel({ initialFeedback }: FeedbackPanelProps) {
             <p className="text-sm text-ink-muted leading-relaxed">
               Have ideas for new animations, calm rituals, or features on
               VoidSouls? Connect directly with Aditya Parmar on GitHub,
-              Instagram, or via email below.
+              LinkedIn, Instagram, or via email below.
             </p>
           </div>
 
@@ -191,6 +193,28 @@ export function FeedbackPanel({ initialFeedback }: FeedbackPanelProps) {
                   </p>
                   <p className="font-mono text-xs text-ink-muted">
                     @Adityaparmar95
+                  </p>
+                </div>
+              </div>
+              <ExternalLink className="h-4 w-4 text-ink-soft group-hover:text-accent shrink-0" aria-hidden="true" />
+            </a>
+
+            <a
+              href={LINKEDIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated p-3.5 hover:border-accent transition-all no-underline shadow-soft ms-tactile"
+            >
+              <div className="flex items-center gap-3">
+                <span className="h-10 w-10 rounded-xl bg-sky-600 text-white grid place-items-center shrink-0">
+                  <LinkedInBrandIcon className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-sm font-bold text-ink group-hover:text-accent transition-colors">
+                    LinkedIn
+                  </p>
+                  <p className="font-mono text-xs text-ink-muted">
+                    /in/adityaparmar95
                   </p>
                 </div>
               </div>

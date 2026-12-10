@@ -1,53 +1,41 @@
-# VoidSouls — Deployment Guide
+# VoidSouls — Vercel + Supabase Deployment Checklist
 
 Made by **Aditya Parmar** (`adityaparmar.9995@gmail.com`).
 
-## 🚀 Deploy in 3 Steps (Vercel + Supabase)
+## 🚀 Vercel + Database Deployment Checklist
 
-### 1. Supabase Cloud Backend
-1. Open your Supabase project SQL Editor and apply [supabase/schema.sql](./supabase/schema.sql) (creates `check_ins`, `circles`, `circle_memberships`, `feedback_entries`, `auth_events`, and `journal_entries` with Row-Level Security).
-2. Copy your keys from **Supabase → Project Settings → API**:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` *(publishable or anon key)*
-   - `SUPABASE_SERVICE_ROLE_KEY` *(optional server-only key — auto-confirms new signups so users sign in immediately without waiting for email confirmation)*
-
-### 2. Vercel Deployment
-1. Push this repository (`Adityaparmar95/VoidSouls`) to GitHub.
-2. Import the repository in [vercel.com](https://vercel.com) (**Framework Preset:** Next.js).
-3. Add Environment Variables in **Vercel → Project Settings → Environment Variables**:
+1. **Apply Database Schema (`supabase/schema.sql`):**
+   - Run [supabase/schema.sql](./supabase/schema.sql) in **Supabase → SQL Editor**.
+   - Creates `check_ins` (with `energy` & `stress`), `journal_entries` (with encrypted `ai_reflection`), `circle_posts`, `circle_post_reactions`, `circles`, `circle_memberships`, `feedback_entries`, and `auth_events` with Row-Level Security.
+2. **Disable Email Confirmation or Set Service Key (Cross-Device Alias Auth):**
+   - In **Supabase → Authentication → Providers → Email**, turn **OFF** **Confirm email** so anonymous alias accounts (`quietfox`) and emails sign up immediately on any phone or laptop.
+3. **Set Required Environment Variables in Vercel (`Settings → Environment Variables`):**
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-   - `SUPABASE_SERVICE_ROLE_KEY` *(optional)*
+   - `ENCRYPTION_KEY` *(32-byte base64 key for AES-256-GCM encryption at rest of journals & check-in notes)*
    - `OWNER_NOTIFY_EMAIL=adityaparmar.9995@gmail.com`
-   - `RESEND_API_KEY` *(optional — enables live email alerts to `adityaparmar.9995@gmail.com` on visitor logins and feedback)*
-4. Click **Deploy** / **Redeploy**.
+   - *(Optional)* `GEMINI_API_KEY` *(for LLM-powered journal reflections; deterministic pattern analyzer runs automatically if unset)*
+   - *(Optional)* `RESEND_API_KEY` *(enables email alerts to `adityaparmar.9995@gmail.com`)*
+4. **Deploy / Redeploy Production:**
+   - Push to `main` on GitHub (`Adityaparmar95/VoidSouls`) or click **Redeploy** in Vercel.
 
 ---
 
-## 📋 API Endpoints
+## 📋 Full-Stack API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/health` | Service status, active backend (`supabase` or `local-json`), and store stats |
-| `GET` / `POST` / `DELETE` | `/api/auth` | Email login/signup, creator inbox events, and sign-out |
-| `GET` | `/auth/callback` | Supabase email confirmation & PKCE code exchange handler |
-| `GET` / `POST` / `DELETE` | `/api/check-ins` | Private per-user mood check-ins & timeline sync |
-| `GET` / `POST` / `DELETE` | `/api/journal` | Private per-user cloud journal entries |
-| `GET` / `POST` | `/api/circles` | List or create student interest circles |
-| `PUT` | `/api/circles/join` | Join a circle (`{ "circleId": "..." }`) |
-| `POST` | `/api/ai-support` | VoidSouls Support AI check-in companion & crisis guardrails |
-| `GET` | `/api/care` | Tiered care pathways & crisis helpline resources |
-| `GET` / `POST` | `/api/feedback` | Save feedback and optionally email `adityaparmar.9995@gmail.com` |
-
----
-
-## 🛠️ Local Development
-
-```bash
-cp .env.example .env.local
-npm install
-npm run dev -- -p 3001
-# Open http://localhost:3001
-```
-
-If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are omitted locally, VoidSouls automatically falls back to local JSON storage under `/data` (remember to set `SESSION_SECRET` in production if running without Supabase).
+| `POST` | `/api/auth/signup` | Cross-device Alias or Email signup + HTTP-only session cookie |
+| `POST` | `/api/auth/login` | Cross-device Alias or Email sign-in + HTTP-only session cookie |
+| `POST` / `DELETE` | `/api/auth/logout` | Clear session cookies cleanly |
+| `GET` | `/api/auth/me` | Return current session user & creator inbox events |
+| `GET` / `POST` / `DELETE` | `/api/check-ins` | Encrypted mood, energy (`1–5`), & stress (`1–5`) check-ins |
+| `GET` / `POST` / `DELETE` | `/api/journal` | AES-256-GCM encrypted private cloud journal entries |
+| `POST` | `/api/journal/reflect` | AI pattern, trigger & cognitive-distortion analyzer (`Reflect with AI`) |
+| `GET` / `POST` | `/api/circles/posts` | Live anonymous student support board with toxicity & crisis moderation |
+| `PUT` | `/api/circles/posts/react` | Toggle empathetic reactions (`I hear you`, `Sending strength`, `Relatable`) |
+| `GET` / `POST` / `PUT` | `/api/circles`, `/api/circles/join` | List, create, & join interest circles |
+| `POST` | `/api/ai-support` | Guided Support AI check-in companion & crisis guardrails |
+| `GET` | `/api/care` | Verified India & Pune crisis helplines + stepped care pathways |
+| `GET` / `POST` | `/api/feedback` | Save feedback in Postgres + creator notification |

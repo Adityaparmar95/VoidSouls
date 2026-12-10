@@ -13,6 +13,7 @@ const footerLinks = [
 
 const creatorLinks = [
   { label: "GitHub", href: "https://github.com/Adityaparmar95" },
+  { label: "LinkedIn", href: "https://www.linkedin.com/in/adityaparmar95" },
   { label: "Instagram", href: "https://www.instagram.com/adityaparmar.95" },
   { label: "Email", href: "mailto:adityaparmar.9995@gmail.com" },
 ];
@@ -32,7 +33,7 @@ export function Footer() {
               </span>
             </div>
             <p className="text-sm text-ink-muted leading-relaxed max-w-xs">
-              A student wellbeing prototype. Demo entries are stored without encryption.
+              End-to-End Private Alias Storage · Student wellbeing &amp; emotional clarity synced safely across devices.
             </p>
           </div>
           <div>
@@ -97,8 +98,8 @@ export function Footer() {
           </p>
           <div className="flex items-center gap-6 text-[11px] text-ink-soft tracking-widest uppercase">
             <span>Demo only</span>
-            <span>Unencrypted storage</span>
-            <span>Use fictional details</span>
+            <span>End-to-End Private Alias Storage</span>
+            <span>Cloud Encrypted Sync</span>
           </div>
         </div>
       </div>

@@ -1,7 +1,7 @@
 /**
  * VoidSouls — Check-ins API
  * GET    /api/check-ins   list check-ins for active user
- * POST   /api/check-ins   create a new mood check-in
+ * POST   /api/check-ins   create a new mood, energy, & stress check-in
  * DELETE /api/check-ins   clear check-ins for active user
  */
 
@@ -27,6 +27,8 @@ const createCheckInSchema = z.object({
     "drained",
     "anxious",
   ]),
+  energy: z.number().int().min(1).max(5).optional().default(3),
+  stress: z.number().int().min(1).max(5).optional().default(3),
   tags: z
     .array(z.enum(["sleep", "academics", "social", "finances", "health"]))
     .max(5)
@@ -95,6 +97,8 @@ export async function POST(request: Request) {
     const input: CreateCheckInInput = {
       userId: session.userId,
       mood: parsed.data.mood,
+      energy: parsed.data.energy,
+      stress: parsed.data.stress,
       tags: parsed.data.tags,
       note: parsed.data.note,
     };

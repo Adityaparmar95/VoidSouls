@@ -32,9 +32,11 @@ import type {
   CareTier,
   CheckIn,
   Circle,
+  CirclePost,
   ContextTag,
   CrisisResource,
   FeedbackEntry,
+  JournalEntryRecord,
   MoodDescriptor,
   MoodId,
   SessionUser,
@@ -46,6 +48,8 @@ interface MindSpaceShellProps {
   session?: SessionUser | null;
   initialCheckIns: CheckIn[];
   initialCircles: Circle[];
+  initialCirclePosts?: CirclePost[];
+  initialJournals?: JournalEntryRecord[];
   initialFeedback?: FeedbackEntry[];
   moods: MoodDescriptor[];
   tags: ContextTag[];
@@ -78,6 +82,8 @@ export function MindSpaceShell({
   session = null,
   initialCheckIns,
   initialCircles,
+  initialCirclePosts = [],
+  initialJournals = [],
   initialFeedback = [],
   moods,
   tags,
@@ -494,6 +500,7 @@ export function MindSpaceShell({
           >
             <CirclesPanel
               initialCircles={circles}
+              initialPosts={initialCirclePosts}
               onCircleChange={(next) => setCircles(next)}
             />
           </div>
@@ -511,6 +518,7 @@ export function MindSpaceShell({
             <TimelinePanel
               userId={session?.userId}
               checkIns={checkIns}
+              journalEntries={initialJournals}
               moods={moods}
               onAddedDemo={(merged) => setCheckIns(merged)}
             />

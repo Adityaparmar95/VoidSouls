@@ -219,3 +219,64 @@ create policy "Users delete own journal entries"
   on public.journal_entries for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+-- 7. Hackathon v2 Upgrades: check-in energy/stress, encrypted AI journal reflection, & live Circles peer feed
+alter table public.check_ins
+  add column if not exists energy integer not null default 3 check (energy between 1 and 5),
+  add column if not exists stress integer not null default 3 check (stress between 1 and 5);
+
+alter table public.journal_entries
+  add column if not exists ai_reflection text;
+
+create table if not exists public.circle_posts (
+  id text primary key default ('cpost_' || encode(gen_random_bytes(6), 'hex')),
+  user_id uuid references auth.users(id) on delete set null,
+  author_alias text not null,
+  topic text not null check (topic in ('Exam Stress', 'Loneliness', 'Late-Night Overthinking', 'Small Wins')),
+  body text not null check (char_length(body) between 6 and 500),
+  hear_you_count integer not null default 0,
+  strength_count integer not null default 0,
+  relatable_count integer not null default 0,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists circle_posts_created_idx on public.circle_posts (created_at desc);
+create index if not exists circle_posts_topic_idx on public.circle_posts (topic, created_at desc);
+create index if not exists circle_posts_user_idx on public.circle_posts (user_id);
+
+alter table public.circle_posts enable row level security;
+grant select on public.circle_posts to anon, authenticated;
+grant insert on public.circle_posts to authenticated;
+
+drop policy if exists "Anyone can view circle support posts" on public.circle_posts;
+create policy "Anyone can view circle support posts"
+  on public.circle_posts for select to anon, authenticated using (true);
+
+drop policy if exists "Authenticated users publish peer support posts" on public.circle_posts;
+create policy "Authenticated users publish peer support posts"
+  on public.circle_posts for insert to authenticated with check ((select auth.uid()) = user_id);
+
+create table if not exists public.circle_post_reactions (
+  post_id text not null references public.circle_posts(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reaction text not null check (reaction in ('hear_you', 'strength', 'relatable')),
+  created_at timestamptz not null default now(),
+  primary key (post_id, user_id, reaction)
+);
+
+create index if not exists circle_post_reactions_user_idx on public.circle_post_reactions (user_id);
+
+alter table public.circle_post_reactions enable row level security;
+grant select, insert, delete on public.circle_post_reactions to authenticated;
+
+drop policy if exists "Users view own post reactions" on public.circle_post_reactions;
+create policy "Users view own post reactions"
+  on public.circle_post_reactions for select to authenticated using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users add own post reactions" on public.circle_post_reactions;
+create policy "Users add own post reactions"
+  on public.circle_post_reactions for insert to authenticated with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users remove own post reactions" on public.circle_post_reactions;
+create policy "Users remove own post reactions"
+  on public.circle_post_reactions for delete to authenticated using ((select auth.uid()) = user_id);
