@@ -208,6 +208,16 @@ export async function POST(request: Request) {
               { status: 409 }
             );
           }
+          if (msg.includes("rate limit") || signUpErr.status === 429 || signUpErr.code === "over_email_send_rate_limit") {
+            return NextResponse.json(
+              {
+                success: false,
+                error:
+                  "Supabase's default confirmation-email limit (2/hour) was reached. Turn OFF 'Confirm email' in Supabase Dashboard → Authentication → Providers → Email (or add SUPABASE_SERVICE_ROLE_KEY in Vercel) for unlimited instant signups. If your account was already created, switch to the Sign in tab.",
+              },
+              { status: 429 }
+            );
+          }
           return NextResponse.json({ success: false, error: signUpErr.message }, { status: 400 });
         }
 
