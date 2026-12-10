@@ -1,12 +1,16 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { getServerSession } from "@/lib/session";
+import { fetchUserFeedbackEntries } from "@/lib/store";
 import { FeedbackPanel } from "@/components/feedback-panel";
-import type { FeedbackEntry } from "@/types";
 
 export const dynamic = "force-dynamic";
 
-export default function FeedbackPage() {
-  const initialFeedback: FeedbackEntry[] = [];
+export default async function FeedbackPage() {
+  const session = await getServerSession();
+  const initialFeedback = session
+    ? await fetchUserFeedbackEntries(session.userId, session.email)
+    : [];
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">

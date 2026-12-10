@@ -35,6 +35,7 @@ const CHECKINS_FILE = path.join(DATA_DIR, "check-ins.json");
 const CIRCLES_FILE = path.join(DATA_DIR, "circles.json");
 const JOINED_CIRCLES_FILE = path.join(DATA_DIR, "joined-circles.json");
 const FEEDBACK_FILE = path.join(DATA_DIR, "feedback.json");
+const JOURNAL_FILE = path.join(DATA_DIR, "journal.json");
 const ACCOUNTS_FILE = path.join(DATA_DIR, "accounts.json");
 const AUTH_EVENTS_FILE = path.join(DATA_DIR, "auth-events.json");
 
@@ -771,6 +772,152 @@ export async function recordAuthEventRecord(input: {
     // Non-blocking audit log
   }
   return recordAuthEvent(input);
+}
+
+export interface JournalEntryRecord {
+  id: string;
+  userId: string;
+  title: string;
+  content: string;
+  createdAt: string;
+}
+
+let localJournalEntries: JournalEntryRecord[] = readJson(JOURNAL_FILE, []);
+
+export async function fetchJournalEntries(userId: string): Promise<JournalEntryRecord[]> {
+  if (!isSupabaseConfigured()) {
+    return localJournalEntries
+      .filter((e) => e.userId === userId)
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+  try {
+    const db = await getDbClient();
+    const { data, error } = await db
+      .from("journal_entries")
+      .select("id, user_id, title, content, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: row.id,
+      userId: row.user_id,
+      title: row.title,
+      content: row.content,
+      createdAt: row.created_at,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function saveJournalEntry(input: {
+  userId: string;
+  title: string;
+  content: string;
+}): Promise<JournalEntryRecord> {
+  if (!isSupabaseConfigured()) {
+    const entry: JournalEntryRecord = {
+      id: generateId("journal"),
+      userId: input.userId,
+      title: input.title,
+      content: input.content,
+      createdAt: new Date().toISOString(),
+    };
+    localJournalEntries = [entry, ...localJournalEntries];
+    writeJson(JOURNAL_FILE, localJournalEntries);
+    return entry;
+  }
+  const db = await getDbClient();
+  const id = generateId("journal");
+  const { data, error } = await db
+    .from("journal_entries")
+    .insert({
+      id,
+      user_id: input.userId,
+      title: input.title,
+      content: input.content,
+    })
+    .select("id, user_id, title, content, created_at")
+    .single();
+  if (error || !data) {
+    throw new Error(error?.message || "Unable to save journal entry.");
+  }
+  return {
+    id: data.id,
+    userId: data.user_id,
+    title: data.title,
+    content: data.content,
+    createdAt: data.created_at,
+  };
+}
+
+export async function deleteUserJournalEntries(userId: string): Promise<number> {
+  if (!isSupabaseConfigured()) {
+    const prev = localJournalEntries.length;
+    localJournalEntries = localJournalEntries.filter((e) => e.userId !== userId);
+    writeJson(JOURNAL_FILE, localJournalEntries);
+    return prev - localJournalEntries.length;
+  }
+  const db = await getDbClient();
+  const { data, error } = await db
+    .from("journal_entries")
+    .delete()
+    .eq("user_id", userId)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return data?.length ?? 0;
+}
+
+export async function fetchUserFeedbackEntries(userId: string, senderEmail?: string): Promise<FeedbackEntry[]> {
+  if (!isSupabaseConfigured()) {
+    return getFeedbackEntries().filter((e) => !senderEmail || e.senderEmail === senderEmail);
+  }
+  try {
+    const db = await getDbClient();
+    const { data, error } = await db
+      .from("feedback_entries")
+      .select("id, sender_name, sender_email, recipient_email, category, rating, message, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (error || !data) return [];
+    return data.map((row) => ({
+      id: row.id,
+      senderName: row.sender_name,
+      senderEmail: row.sender_email,
+      recipientEmail: row.recipient_email,
+      category: row.category as FeedbackEntry["category"],
+      rating: row.rating,
+      message: row.message,
+      createdAt: row.created_at,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchAuthEvents(): Promise<AuthEvent[]> {
+  if (!isSupabaseConfigured()) return getAuthEvents();
+  try {
+    const db = await getDbClient();
+    const { data, error } = await db
+      .from("auth_events")
+      .select("id, event_type, user_name, user_email, notify_recipient, email_dispatched, delivery_note, created_at")
+      .order("created_at", { ascending: false })
+      .limit(40);
+    if (error || !data) return getAuthEvents();
+    return data.map((row) => ({
+      id: row.id,
+      eventType: row.event_type as AuthEvent["eventType"],
+      userName: row.user_name,
+      userEmail: row.user_email,
+      notifyRecipient: row.notify_recipient,
+      emailDispatched: row.email_dispatched,
+      deliveryNote: row.delivery_note,
+      createdAt: row.created_at,
+    }));
+  } catch {
+    return getAuthEvents();
+  }
 }
 
 export async function fetchStoreStats() {

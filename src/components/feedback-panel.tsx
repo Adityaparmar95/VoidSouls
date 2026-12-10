@@ -131,7 +131,7 @@ export function FeedbackPanel({ initialFeedback }: FeedbackPanelProps) {
       setMessage("");
       setRating(5);
       setTouched({});
-      notify("Feedback saved in the local demo store. No email was sent.", "success");
+      notify(json.message || "Feedback saved.", "success");
     } catch (error) {
       notify(
         error instanceof Error ? error.message : "Could not submit feedback",

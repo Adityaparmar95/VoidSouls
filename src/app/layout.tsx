@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { getServerSession } from "@/lib/session";
+import { isCreatorEmail } from "@/lib/notify";
+import { fetchAuthEvents } from "@/lib/store";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { ToastProvider } from "@/components/toast-region";
@@ -35,6 +37,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const session = await getServerSession();
+  const canViewCreatorInbox = isCreatorEmail(session?.email);
+  const initialAuthEvents = canViewCreatorInbox ? await fetchAuthEvents() : [];
 
   return (
     <html lang="en">
@@ -57,7 +61,11 @@ export default async function RootLayout({
         </a>
 
         <ToastProvider>
-          <Navbar session={session} />
+          <Navbar
+            session={session}
+            canViewCreatorInbox={canViewCreatorInbox}
+            initialAuthEvents={initialAuthEvents}
+          />
           <main id="main-content" className="flex-1 relative z-10">
             {children}
           </main>

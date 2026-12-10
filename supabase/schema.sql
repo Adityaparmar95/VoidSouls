@@ -186,3 +186,36 @@ values
   ('circle_homesickness', 'Homesickness', 'Missing home? You''re not alone in missing it.', 'Support', 53, false),
   ('circle_career_uncertainty', 'Career Uncertainty', 'Not sure what comes after graduation? Talk it through here.', 'Future', 91, false)
 on conflict (id) do nothing;
+
+-- 6. Private Journal Entries
+create table if not exists public.journal_entries (
+  id text primary key default ('journal_' || encode(gen_random_bytes(6), 'hex')),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  content text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists journal_entries_user_created_idx
+  on public.journal_entries (user_id, created_at desc);
+
+alter table public.journal_entries enable row level security;
+grant select, insert, delete on public.journal_entries to authenticated;
+
+drop policy if exists "Users read own journal entries" on public.journal_entries;
+create policy "Users read own journal entries"
+  on public.journal_entries for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+drop policy if exists "Users insert own journal entries" on public.journal_entries;
+create policy "Users insert own journal entries"
+  on public.journal_entries for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users delete own journal entries" on public.journal_entries;
+create policy "Users delete own journal entries"
+  on public.journal_entries for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);

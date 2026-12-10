@@ -1,67 +1,53 @@
-# MindSpace — Deployment Guide
+# VoidSouls — Deployment Guide
 
-## 🚀 Deploy in 3 Steps
+Made by **Aditya Parmar** (`mr.aditya9893@gmail.com`).
 
-### Option 1: Vercel (Recommended — Fastest)
+## 🚀 Deploy in 3 Steps (Vercel + Supabase)
 
-1. Push this project to GitHub
-2. Go to [vercel.com](https://vercel.com) → "Add New Project" → import your repo
-3. Framework preset: **Next.js** (auto-detected)
-4. Click **Deploy**
-5. Your API is live at `https://<your-project>.vercel.app`
+### 1. Supabase Cloud Backend
+1. Open your Supabase project SQL Editor and apply [supabase/schema.sql](./supabase/schema.sql) (creates `check_ins`, `circles`, `circle_memberships`, `feedback_entries`, `auth_events`, and `journal_entries` with Row-Level Security).
+2. Copy your keys from **Supabase → Project Settings → API**:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY` *(publishable or anon key)*
+   - `SUPABASE_SERVICE_ROLE_KEY` *(optional server-only key — auto-confirms new signups so users sign in immediately without waiting for email confirmation)*
 
-### Option 2: Docker (Any Cloud)
+### 2. Vercel Deployment
+1. Push this repository (`Adityaparmar95/VoidSouls`) to GitHub.
+2. Import the repository in [vercel.com](https://vercel.com) (**Framework Preset:** Next.js).
+3. Add Environment Variables in **Vercel → Project Settings → Environment Variables**:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY` *(optional)*
+   - `OWNER_NOTIFY_EMAIL=mr.aditya9893@gmail.com`
+   - `RESEND_API_KEY` *(optional — enables live email alerts to `mr.aditya9893@gmail.com` on visitor logins and feedback)*
+4. Click **Deploy** / **Redeploy**.
 
-```bash
-docker build -t mindspace-api .
-docker run -p 3000:3000 mindspace-api
-```
-
-### Option 3: Railway / Render / Fly.io
-
-Connect your GitHub repo, set:
-- Build command: `npm install && npm run build`
-- Start command: `npm start`
-- Port: `3000`
+---
 
 ## 📋 API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/health` | Service status + store stats |
-| `GET` | `/api/check-ins?userId=...` | List a user's mood check-ins |
-| `POST` | `/api/check-ins` | Save a mood check-in |
-| `GET` | `/api/circles` | List all interest circles |
-| `POST` | `/api/circles` | Create a new circle |
+| `GET` | `/api/health` | Service status, active backend (`supabase` or `local-json`), and store stats |
+| `GET` / `POST` / `DELETE` | `/api/auth` | Email login/signup, creator inbox events, and sign-out |
+| `GET` | `/auth/callback` | Supabase email confirmation & PKCE code exchange handler |
+| `GET` / `POST` / `DELETE` | `/api/check-ins` | Private per-user mood check-ins & timeline sync |
+| `GET` / `POST` / `DELETE` | `/api/journal` | Private per-user cloud journal entries |
+| `GET` / `POST` | `/api/circles` | List or create student interest circles |
 | `PUT` | `/api/circles/join` | Join a circle (`{ "circleId": "..." }`) |
-| `GET` | `/api/care` | Care tiers + crisis resources |
+| `POST` | `/api/ai-support` | VoidSouls Support AI check-in companion & crisis guardrails |
+| `GET` | `/api/care` | Tiered care pathways & crisis helpline resources |
+| `GET` / `POST` | `/api/feedback` | Save feedback and optionally email `mr.aditya9893@gmail.com` |
 
-## ⚠️ Important: Data Persistence
-
-The backend uses a **file-based JSON store** under `/data`. On Vercel/serverless platforms, the filesystem is ephemeral (data resets on redeploy).
-
-For production with persistent data, swap `src/lib/store.ts` for a **PostgreSQL/Prisma** implementation — the API routes stay exactly the same.
+---
 
 ## 🛠️ Local Development
 
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 npm install
-npm run dev
-# Open http://localhost:3000
+npm run dev -- -p 3001
+# Open http://localhost:3001
 ```
 
-## 🧪 Test the API
-
-```bash
-# Health
-curl https://<your-url>/api/health
-
-# Create a check-in
-curl -X POST https://<your-url>/api/check-ins \
-  -H "Content-Type: application/json" \
-  -d '{"userId":"student_1","mood":"grounded","tags":["sleep"],"note":"Feeling good"}'
-
-# List check-ins
-curl "https://<your-url>/api/check-ins?userId=student_1"
-```
+If `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are omitted locally, VoidSouls automatically falls back to local JSON storage under `/data` (remember to set `SESSION_SECRET` in production if running without Supabase).

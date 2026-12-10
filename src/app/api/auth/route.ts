@@ -11,12 +11,14 @@ import {
   verifyPassword,
 } from "@/lib/auth";
 import { getServerSession } from "@/lib/session";
+import { isCreatorEmail, sendOwnerNotificationEmail } from "@/lib/notify";
 import {
   createSupabaseAdminClient,
   getSupabaseConfig,
   isSupabaseConfigured,
 } from "@/lib/supabase/server";
 import {
+  fetchAuthEvents,
   findAccount,
   recordAuthEventRecord,
   registerAccount,
@@ -34,39 +36,15 @@ const authSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters.").max(128),
 });
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[char] ?? char);
-}
-
 async function notifyOwner(event: { eventType: "login" | "signup"; name: string; email: string }) {
-  const recipient = process.env.OWNER_NOTIFY_EMAIL || OWNER_EMAIL;
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    return {
-      dispatched: false,
-      note: `Email alerts are not configured. Set RESEND_API_KEY to send alerts to ${recipient}.`,
-    };
-  }
-
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        from: process.env.RESEND_FROM_EMAIL || "VoidSouls <onboarding@resend.dev>",
-        to: [recipient],
-        subject: `VoidSouls ${event.eventType}: ${event.name}`,
-        html: `<p>A visitor ${event.eventType === "signup" ? "created an account" : "signed in"}.</p><p>Name: ${escapeHtml(event.name)}<br>Email: ${escapeHtml(event.email)}<br>Time: ${new Date().toISOString()}</p>`,
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (response.ok) return { dispatched: true, note: `Email alert sent to ${recipient}.` };
-  } catch {
-    // Keep sign-in available even if an optional mail provider is unavailable.
-  }
-  return { dispatched: false, note: `Email delivery failed. Check the mail provider setup for ${recipient}.` };
+  return sendOwnerNotificationEmail({
+    subject: `VoidSouls ${event.eventType}: ${event.name}`,
+    heading: `A visitor ${event.eventType === "signup" ? "created an account" : "signed in"} on VoidSouls.`,
+    fields: [
+      { label: "Name", value: event.name },
+      { label: "Email", value: event.email },
+    ],
+  });
 }
 
 export const dynamic = "force-dynamic";
@@ -117,9 +95,13 @@ async function createRouteSupabaseClient() {
 
 export async function GET() {
   const session = await getServerSession();
+  const canViewCreatorInbox = isCreatorEmail(session?.email);
+  const events = canViewCreatorInbox ? await fetchAuthEvents() : undefined;
   return NextResponse.json({
     success: true,
     session,
+    canViewCreatorInbox,
+    events,
     provider: isSupabaseConfigured() ? "supabase" : "local",
   });
 }

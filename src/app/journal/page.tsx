@@ -9,55 +9,78 @@ import { Badge } from "@/components/ui/badge";
 import { Input, Textarea } from "@/components/ui/input";
 
 type JournalEntry = { id: string; title: string; content: string; createdAt: string };
-const JOURNAL_KEY = "mindspace-demo-journal-v1";
 
 export default function JournalPage() {
   const [draft, setDraft] = useState("");
   const [title, setTitle] = useState("");
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(JOURNAL_KEY);
-      if (saved) setJournalEntries(JSON.parse(saved) as JournalEntry[]);
-    } catch {
-      setNotice("This browser could not read its saved demo journal.");
-    }
+    let active = true;
+    fetch("/api/journal")
+      .then((res) => res.json())
+      .then((json) => {
+        if (active && json.success && Array.isArray(json.data)) {
+          setJournalEntries(json.data as JournalEntry[]);
+        }
+      })
+      .catch(() => {
+        if (active) setNotice("Could not load journal entries.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const saveEntry = (event: FormEvent<HTMLFormElement>) => {
+  const saveEntry = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!draft.trim()) {
       setNotice("Add a few words before saving your reflection.");
       return;
     }
     setSaving(true);
+    setNotice("");
     try {
-      const next = [{
-        id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
-        title: title.trim() || "A reflection",
-        content: draft.trim(),
-        createdAt: new Date().toISOString(),
-      }, ...journalEntries];
-      localStorage.setItem(JOURNAL_KEY, JSON.stringify(next));
-      setJournalEntries(next);
+      const res = await fetch("/api/journal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: title.trim() || "A reflection",
+          content: draft.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data) {
+        throw new Error(json.error || "Could not save reflection.");
+      }
+      setJournalEntries((prev) => [json.data as JournalEntry, ...prev]);
       setDraft("");
       setTitle("");
-      setNotice("Saved in this browser. Demo journal entries are not encrypted.");
-    } catch {
-      setNotice("Could not save in this browser. Check available storage and try again.");
+      setNotice("Reflection saved to your private cloud journal.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not save reflection.");
     } finally {
       setSaving(false);
     }
   };
 
-  const clearJournal = () => {
-    if (!window.confirm("Delete all journal entries saved in this browser? This cannot be undone.")) return;
-    localStorage.removeItem(JOURNAL_KEY);
-    setJournalEntries([]);
-    setNotice("Journal entries cleared from this browser.");
+  const clearJournal = async () => {
+    if (!window.confirm("Delete all journal entries in your account? This cannot be undone.")) return;
+    try {
+      const res = await fetch("/api/journal", { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "Could not clear journal.");
+      setJournalEntries([]);
+      setNotice("Journal entries cleared.");
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "Could not clear journal.");
+    }
   };
 
   return (
@@ -71,7 +94,7 @@ export default function JournalPage() {
                 <PenTool className="h-5 w-5 text-accent" />
                 <h3 className="font-display font-bold text-ink">New entry</h3>
               </div>
-              <form onSubmit={saveEntry}>
+              <form onSubmit={(e) => void saveEntry(e)}>
                 <label className="block mb-3 text-xs font-semibold text-ink-muted tracking-widest uppercase">Title</label>
                 <Input
                   placeholder="What happened today?"
@@ -81,7 +104,7 @@ export default function JournalPage() {
                 />
                 <label className="block mb-3 text-xs font-semibold text-ink-muted tracking-widest uppercase">How did it feel?</label>
                 <Textarea
-                  placeholder="Write freely. Saved in this browser only; not encrypted."
+                  placeholder="Write freely — saved privately to your VoidSouls account."
                   value={draft}
                   onChange={(e) => setDraft(e.target.value)}
                   className="mb-4 min-h-[200px]"
@@ -105,7 +128,7 @@ export default function JournalPage() {
                 </li>
                 <li className="flex items-start gap-3 text-sm text-ink-muted">
                   <Sparkles className="h-4 w-4 mt-1 text-warm shrink-0" />
-                  <span>Saved in this browser · not encrypted</span>
+                  <span>Synced privately to your account</span>
                 </li>
               </ul>
             </Card>
@@ -116,11 +139,12 @@ export default function JournalPage() {
             {notice && <p role="status" className="rounded-xl border border-accent/25 bg-accent-soft px-4 py-3 text-sm text-ink-muted">{notice}</p>}
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-2xl font-display font-bold tracking-tight text-ink">Your journal</h2>
-              <button type="button" onClick={clearJournal} disabled={!journalEntries.length} className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-danger/25 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-40"><Trash2 size={14} aria-hidden="true" />Clear entries</button>
+              <button type="button" onClick={() => void clearJournal()} disabled={!journalEntries.length} className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-danger/25 px-3 py-2 text-xs font-semibold text-danger disabled:opacity-40"><Trash2 size={14} aria-hidden="true" />Clear entries</button>
             </div>
 
             <div className="space-y-6">
-              {journalEntries.length === 0 && <Card className="p-8 text-center text-sm text-ink-muted">Your journal is empty for now. Start with a word whenever you feel ready.</Card>}
+              {loading && <Card className="p-8 text-center text-sm text-ink-muted">Loading your journal…</Card>}
+              {!loading && journalEntries.length === 0 && <Card className="p-8 text-center text-sm text-ink-muted">Your journal is empty for now. Start with a word whenever you feel ready.</Card>}
               {journalEntries.map((entry, index) => {
                 return (
                   <motion.div
@@ -144,8 +168,6 @@ export default function JournalPage() {
                         <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
                           <BookOpen className="h-5 w-5 text-accent hover:text-accent-hover" />
                         </div>
-                      </div>
-                      <div className="flex gap-2">
                       </div>
                     </Card>
                   </motion.div>
