@@ -946,13 +946,15 @@ export async function saveJournalReflection(
   }
 
   const db = await getDbClient();
-  const { error } = await db
+  const { data, error } = await db
     .from("journal_entries")
     .update({ ai_reflection: encryptedReflection })
     .eq("id", entryId)
-    .eq("user_id", userId);
-  if (error) {
-    throw new Error(error.message || "Could not store AI reflection.");
+    .eq("user_id", userId)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) {
+    throw new Error(error?.message || "Could not store AI reflection.");
   }
   return reflection;
 }

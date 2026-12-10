@@ -200,7 +200,7 @@ create index if not exists journal_entries_user_created_idx
   on public.journal_entries (user_id, created_at desc);
 
 alter table public.journal_entries enable row level security;
-grant select, insert, delete on public.journal_entries to authenticated;
+grant select, insert, update, delete on public.journal_entries to authenticated;
 
 drop policy if exists "Users read own journal entries" on public.journal_entries;
 create policy "Users read own journal entries"
@@ -212,6 +212,13 @@ drop policy if exists "Users insert own journal entries" on public.journal_entri
 create policy "Users insert own journal entries"
   on public.journal_entries for insert
   to authenticated
+  with check ((select auth.uid()) = user_id);
+
+drop policy if exists "Users update own journal entries" on public.journal_entries;
+create policy "Users update own journal entries"
+  on public.journal_entries for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users delete own journal entries" on public.journal_entries;
