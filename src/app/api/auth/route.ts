@@ -208,10 +208,14 @@ export async function POST(request: Request) {
         }
 
         // Standard Supabase client signup (anon key only)
+        const origin = new URL(request.url).origin;
         const { data: signUpData, error: signUpErr } = await supabase.auth.signUp({
           email,
           password,
-          options: { data: { name: displayName } },
+          options: {
+            data: { name: displayName },
+            emailRedirectTo: `${origin}/auth/callback`,
+          },
         });
 
         if (signUpErr) {

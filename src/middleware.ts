@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
 import { getSupabaseConfig, isSupabaseConfigured } from "@/lib/supabase/server";
 
-const PUBLIC_PATHS = ["/login"];
+const PUBLIC_PATHS = ["/login", "/auth/callback"];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

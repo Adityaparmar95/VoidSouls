@@ -654,25 +654,8 @@ export async function createCircleRecord(input: CreateCircleInput): Promise<Circ
 
 export async function joinCircleRecord(circleId: string, userId: string): Promise<Circle | null> {
   if (!isSupabaseConfigured()) return joinCircle(circleId);
-  const supabase = await createSupabaseServerClient();
-  const { data: rpcRow, error: rpcError } = await supabase
-    .rpc("join_circle_safe", { target_circle_id: circleId });
-
-  if (!rpcError && rpcRow) {
-    return {
-      id: rpcRow.id,
-      title: rpcRow.title,
-      description: rpcRow.description,
-      tag: rpcRow.tag,
-      memberCount: rpcRow.member_count,
-      isPrivate: rpcRow.is_private,
-      createdAt: rpcRow.created_at,
-      isJoined: true,
-    };
-  }
-
-  // Fallback to admin/direct insert if RPC is not installed yet
   const db = await getDbClient();
+
   const { data: existingCircle } = await db
     .from("circles")
     .select("id, title, description, tag, member_count, is_private, created_at")
@@ -680,18 +663,31 @@ export async function joinCircleRecord(circleId: string, userId: string): Promis
     .maybeSingle();
   if (!existingCircle) return null;
 
-  await db
+  const { error: joinError } = await db
     .from("circle_memberships")
-    .upsert({ circle_id: circleId, user_id: userId }, { onConflict: "circle_id,user_id" });
+    .upsert(
+      { circle_id: circleId, user_id: userId },
+      { onConflict: "circle_id,user_id", ignoreDuplicates: true }
+    );
+  if (joinError) {
+    throw new Error(joinError.message || "Unable to join circle.");
+  }
+
+  const { data: updatedCircle } = await db
+    .from("circles")
+    .select("id, title, description, tag, member_count, is_private, created_at")
+    .eq("id", circleId)
+    .single();
+  const row = updatedCircle ?? existingCircle;
 
   return {
-    id: existingCircle.id,
-    title: existingCircle.title,
-    description: existingCircle.description,
-    tag: existingCircle.tag,
-    memberCount: existingCircle.member_count,
-    isPrivate: existingCircle.is_private,
-    createdAt: existingCircle.created_at,
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    tag: row.tag,
+    memberCount: row.member_count,
+    isPrivate: row.is_private,
+    createdAt: row.created_at,
     isJoined: true,
   };
 }

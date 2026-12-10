@@ -1,7 +1,8 @@
 -- VoidSouls — Supabase PostgreSQL Schema & Row-Level Security
--- Paste and run this once in your Supabase Dashboard -> SQL Editor.
+-- Hardened for Supabase Advisors (private trigger schema, scoped RLS, explicit grants).
 
 create extension if not exists pgcrypto;
+create schema if not exists private;
 
 -- 1. Mood Check-ins (private per authenticated user)
 create table if not exists public.check_ins (
@@ -17,24 +18,25 @@ create index if not exists check_ins_user_created_idx
   on public.check_ins (user_id, created_at desc);
 
 alter table public.check_ins enable row level security;
+grant select, insert, delete on public.check_ins to authenticated;
 
 drop policy if exists "Users read own check-ins" on public.check_ins;
 create policy "Users read own check-ins"
   on public.check_ins for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users insert own check-ins" on public.check_ins;
 create policy "Users insert own check-ins"
   on public.check_ins for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users delete own check-ins" on public.check_ins;
 create policy "Users delete own check-ins"
   on public.check_ins for delete
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 -- 2. Student Interest Circles
 create table if not exists public.circles (
@@ -48,21 +50,26 @@ create table if not exists public.circles (
   created_at timestamptz not null default now()
 );
 
+create index if not exists circles_title_idx on public.circles (title);
+create index if not exists circles_created_by_idx on public.circles (created_by);
+
 alter table public.circles enable row level security;
+grant select on public.circles to anon, authenticated;
+grant insert on public.circles to authenticated;
 
 drop policy if exists "Anyone can view public circles" on public.circles;
 create policy "Anyone can view public circles"
   on public.circles for select
   to anon, authenticated
-  using (is_private = false or auth.uid() = created_by);
+  using (is_private = false or (select auth.uid()) = created_by);
 
 drop policy if exists "Authenticated users create circles" on public.circles;
 create policy "Authenticated users create circles"
   on public.circles for insert
   to authenticated
-  with check (auth.uid() = created_by);
+  with check ((select auth.uid()) = created_by);
 
--- 3. Circle Memberships (per user)
+-- 3. Circle Memberships (per user) + atomic count trigger in private schema
 create table if not exists public.circle_memberships (
   circle_id text not null references public.circles(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -70,48 +77,43 @@ create table if not exists public.circle_memberships (
   primary key (circle_id, user_id)
 );
 
+create index if not exists circle_memberships_user_idx
+  on public.circle_memberships (user_id);
+
 alter table public.circle_memberships enable row level security;
+grant select, insert on public.circle_memberships to authenticated;
 
 drop policy if exists "Users view own circle memberships" on public.circle_memberships;
 create policy "Users view own circle memberships"
   on public.circle_memberships for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users join circles as themselves" on public.circle_memberships;
 create policy "Users join circles as themselves"
   on public.circle_memberships for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
-create or replace function public.join_circle_safe(target_circle_id text)
-returns public.circles
+create or replace function private.increment_circle_member_count()
+returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  uid uuid := auth.uid();
-  updated_circle public.circles;
 begin
-  if uid is null then
-    raise exception 'Authentication required';
-  end if;
-
-  insert into public.circle_memberships (circle_id, user_id)
-  values (target_circle_id, uid)
-  on conflict do nothing;
-
-  if found then
-    update public.circles
-    set member_count = member_count + 1
-    where id = target_circle_id;
-  end if;
-
-  select * into updated_circle from public.circles where id = target_circle_id;
-  return updated_circle;
+  update public.circles
+  set member_count = member_count + 1
+  where id = new.circle_id;
+  return new;
 end;
 $$;
+
+drop trigger if exists on_circle_membership_added on public.circle_memberships;
+create trigger on_circle_membership_added
+  after insert on public.circle_memberships
+  for each row
+  execute function private.increment_circle_member_count();
 
 -- 4. Feedback Entries
 create table if not exists public.feedback_entries (
@@ -126,19 +128,23 @@ create table if not exists public.feedback_entries (
   created_at timestamptz not null default now()
 );
 
+create index if not exists feedback_entries_user_idx
+  on public.feedback_entries (user_id, created_at desc);
+
 alter table public.feedback_entries enable row level security;
+grant select, insert on public.feedback_entries to authenticated;
 
 drop policy if exists "Authenticated users submit feedback" on public.feedback_entries;
 create policy "Authenticated users submit feedback"
   on public.feedback_entries for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users view own feedback" on public.feedback_entries;
 create policy "Users view own feedback"
   on public.feedback_entries for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 -- 5. Creator Auth Notification Log
 create table if not exists public.auth_events (
@@ -152,13 +158,23 @@ create table if not exists public.auth_events (
   created_at timestamptz not null default now()
 );
 
+create index if not exists auth_events_created_idx
+  on public.auth_events (created_at desc);
+
 alter table public.auth_events enable row level security;
+grant select, insert on public.auth_events to authenticated;
 
 drop policy if exists "Authenticated users log own auth event" on public.auth_events;
 create policy "Authenticated users log own auth event"
   on public.auth_events for insert
   to authenticated
-  with check (true);
+  with check (lower(user_email) = lower(coalesce(((select auth.jwt()) ->> 'email'), '')));
+
+drop policy if exists "Creator reads auth events" on public.auth_events;
+create policy "Creator reads auth events"
+  on public.auth_events for select
+  to authenticated
+  using (lower(coalesce(((select auth.jwt()) ->> 'email'), '')) in ('mr.aditya9893@gmail.com', 'adityaparmar.9995@gmail.com'));
 
 -- Seed default circles
 insert into public.circles (id, title, description, tag, member_count, is_private)
