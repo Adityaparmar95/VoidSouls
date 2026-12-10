@@ -23,7 +23,6 @@ import {
 } from "@/types";
 import { normalizeEmail, OWNER_EMAIL, userIdFromEmail } from "@/lib/auth";
 import {
-  createSupabaseAdminClient,
   createSupabaseServerClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/server";
@@ -511,7 +510,7 @@ export function getStoreStats() {
 }
 
 async function getDbClient() {
-  return createSupabaseAdminClient() ?? (await createSupabaseServerClient());
+  return await createSupabaseServerClient();
 }
 
 export async function fetchCheckIns(userId: string): Promise<CheckIn[]> {
@@ -898,7 +897,7 @@ export async function fetchUserFeedbackEntries(userId: string, senderEmail?: str
 export async function fetchAuthEvents(): Promise<AuthEvent[]> {
   if (!isSupabaseConfigured()) return getAuthEvents();
   try {
-    const db = await getDbClient();
+    const db = await createSupabaseServerClient();
     const { data, error } = await db
       .from("auth_events")
       .select("id, event_type, user_name, user_email, notify_recipient, email_dispatched, delivery_note, created_at")

@@ -135,6 +135,7 @@ export async function POST(request: Request) {
           );
         }
 
+        let adminHandled = false;
         if (admin) {
           const { error: createErr } = await admin.auth.admin.createUser({
             email,
@@ -144,15 +145,22 @@ export async function POST(request: Request) {
           });
           if (createErr) {
             const msg = createErr.message.toLowerCase();
-            if (msg.includes("already") || msg.includes("registered") || msg.includes("exists")) {
+            if (msg.includes("invalid api key") || msg.includes("invalid jwt")) {
+              console.warn("SUPABASE_SERVICE_ROLE_KEY was rejected by Supabase; falling back to standard signUp.");
+            } else if (msg.includes("already") || msg.includes("registered") || msg.includes("exists")) {
               return NextResponse.json(
                 { success: false, error: "An account already exists for this email. Sign in instead." },
                 { status: 409 }
               );
+            } else {
+              return NextResponse.json({ success: false, error: createErr.message }, { status: 400 });
             }
-            return NextResponse.json({ success: false, error: createErr.message }, { status: 400 });
+          } else {
+            adminHandled = true;
           }
+        }
 
+        if (adminHandled) {
           const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
             email,
             password,
@@ -165,12 +173,13 @@ export async function POST(request: Request) {
           }
 
           const notifyResult = await notifyOwner({ eventType: "signup", name: displayName, email });
-          await recordAuthEventRecord({
-            eventType: "signup",
-            userName: displayName,
-            userEmail: email,
-            emailDispatched: notifyResult.dispatched,
-            deliveryNote: notifyResult.note,
+          await supabase.from("auth_events").insert({
+            event_type: "signup",
+            user_name: displayName,
+            user_email: email,
+            notify_recipient: process.env.OWNER_NOTIFY_EMAIL || OWNER_EMAIL,
+            email_dispatched: notifyResult.dispatched,
+            delivery_note: notifyResult.note,
           });
 
           const session: SessionUser = {
@@ -296,24 +305,14 @@ export async function POST(request: Request) {
           : email.split("@")[0] || "Soul";
 
       const notifyResult = await notifyOwner({ eventType: "login", name: resolvedName, email });
-      if (admin) {
-        await recordAuthEventRecord({
-          eventType: "login",
-          userName: resolvedName,
-          userEmail: email,
-          emailDispatched: notifyResult.dispatched,
-          deliveryNote: notifyResult.note,
-        });
-      } else {
-        await supabase.from("auth_events").insert({
-          event_type: "login",
-          user_name: resolvedName,
-          user_email: email,
-          notify_recipient: process.env.OWNER_NOTIFY_EMAIL || OWNER_EMAIL,
-          email_dispatched: notifyResult.dispatched,
-          delivery_note: notifyResult.note,
-        });
-      }
+      await supabase.from("auth_events").insert({
+        event_type: "login",
+        user_name: resolvedName,
+        user_email: email,
+        notify_recipient: process.env.OWNER_NOTIFY_EMAIL || OWNER_EMAIL,
+        email_dispatched: notifyResult.dispatched,
+        delivery_note: notifyResult.note,
+      });
 
       const session: SessionUser = {
         userId: loginData.user.id,
