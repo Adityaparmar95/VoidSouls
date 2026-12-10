@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
 import type { MoodId } from "@/types";
-import { decodeSessionCookie, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 
 const chatSchema = z.object({
   message: z.string().trim().min(1).max(800),
@@ -21,8 +20,7 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+    const session = await getServerSession();
     if (!session) return NextResponse.json({ success: false, error: "Sign in to use the support demo." }, { status: 401 });
     const body = await request.json();
     const parsed = chatSchema.safeParse(body);

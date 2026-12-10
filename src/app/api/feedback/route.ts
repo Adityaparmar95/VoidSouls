@@ -5,10 +5,9 @@
  */
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
-import { createFeedbackEntry } from "@/lib/store";
-import { decodeSessionCookie, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
+import { saveFeedbackRecord } from "@/lib/store";
 
 const createFeedbackSchema = z.object({
   senderName: z.string().trim().min(2, "Please enter your name"),
@@ -35,9 +34,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
-    if (!session) return NextResponse.json({ success: false, error: "Sign in to submit feedback." }, { status: 401 });
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Sign in to submit feedback." }, { status: 401 });
+    }
     const body = await request.json();
     const parsed = createFeedbackSchema.safeParse(body);
 
@@ -52,12 +52,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const entry = createFeedbackEntry({ ...parsed.data, senderName: session.name, senderEmail: session.email });
+    const entry = await saveFeedbackRecord({
+      ...parsed.data,
+      userId: session.userId,
+      senderName: session.name,
+      senderEmail: session.email,
+    });
     return NextResponse.json(
       {
         success: true,
         data: entry,
-        message: "Feedback saved to the local demo store; no email was sent.",
+        message: "Feedback saved.",
       },
       { status: 201 }
     );

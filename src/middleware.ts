@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { createServerClient } from "@supabase/ssr";
 import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
+import { getSupabaseConfig, isSupabaseConfigured } from "@/lib/supabase/server";
 
 const PUBLIC_PATHS = ["/login"];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (
@@ -15,6 +17,40 @@ export function middleware(request: NextRequest) {
     PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))
   ) {
     return NextResponse.next();
+  }
+
+  if (isSupabaseConfigured()) {
+    const { url, anonKey } = getSupabaseConfig();
+    let supabaseResponse = NextResponse.next({ request });
+
+    const supabase = createServerClient(url, anonKey, {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          supabaseResponse = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, options)
+          );
+        },
+      },
+    });
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      const loginUrl = new URL("/login", request.url);
+      if (pathname !== "/") {
+        loginUrl.searchParams.set("next", pathname);
+      }
+      return NextResponse.redirect(loginUrl);
+    }
+
+    return supabaseResponse;
   }
 
   const rawSession = request.cookies.get(SESSION_COOKIE_NAME)?.value;

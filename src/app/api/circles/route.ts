@@ -2,14 +2,12 @@
  * MindSpace — Circles API
  * GET    /api/circles          list all interest circles
  * POST   /api/circles          create a new circle
- * POST   /api/circles/join     join a circle (body: { circleId })
  */
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
-import { createCircle, getCircles } from "@/lib/store";
-import { decodeSessionCookie, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
+import { createCircleRecord, fetchCircles } from "@/lib/store";
 import type { CreateCircleInput } from "@/types";
 
 const createCircleSchema = z.object({
@@ -22,7 +20,8 @@ const createCircleSchema = z.object({
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const circles = getCircles();
+  const session = await getServerSession();
+  const circles = await fetchCircles(session?.userId);
   return NextResponse.json({
     success: true,
     data: circles,
@@ -33,9 +32,10 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
-    if (!session) return NextResponse.json({ success: false, error: "Sign in to create a circle." }, { status: 401 });
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Sign in to create a circle." }, { status: 401 });
+    }
     const body = await request.json();
     const parsed = createCircleSchema.safeParse(body);
 
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
     }
 
     const input: CreateCircleInput = { ...parsed.data, userId: session.userId };
-    const circle = createCircle(input);
+    const circle = await createCircleRecord(input);
 
     return NextResponse.json(
       {
@@ -77,5 +77,3 @@ export async function POST(request: Request) {
     );
   }
 }
-
-

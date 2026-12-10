@@ -1,20 +1,19 @@
 /**
  * VoidSouls — Check-ins API
- * GET    /api/check-ins?userId=...   list check-ins for active user
- * POST   /api/check-ins              create a new mood check-in
- * DELETE /api/check-ins?userId=...   clear check-ins for active user
+ * GET    /api/check-ins   list check-ins for active user
+ * POST   /api/check-ins   create a new mood check-in
+ * DELETE /api/check-ins   clear check-ins for active user
  */
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
-import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 import {
-  createCheckIn,
-  clearCheckIns,
-  getCheckIns,
+  deleteUserCheckIns,
+  fetchCheckIns,
   getMoods,
   getTags,
+  saveCheckIn,
 } from "@/lib/store";
 import type { CreateCheckInInput } from "@/types";
 
@@ -38,17 +37,13 @@ const createCheckInSchema = z.object({
 
 export const dynamic = "force-dynamic";
 
-async function resolveActiveUserId(): Promise<string | null> {
-  const cookieStore = await cookies();
-  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
-  return session?.userId ?? null;
-}
-
 export async function GET() {
-  const userId = await resolveActiveUserId();
-  if (!userId) return NextResponse.json({ success: false, error: "Sign in to view check-ins." }, { status: 401 });
+  const session = await getServerSession();
+  if (!session) {
+    return NextResponse.json({ success: false, error: "Sign in to view check-ins." }, { status: 401 });
+  }
 
-  const checkIns = getCheckIns(userId);
+  const checkIns = await fetchCheckIns(session.userId);
   const moods = getMoods();
   const tags = getTags();
 
@@ -56,16 +51,18 @@ export async function GET() {
     success: true,
     data: { checkIns, moods, tags },
     count: checkIns.length,
-    userId,
+    userId: session.userId,
     timestamp: new Date().toISOString(),
   });
 }
 
 export async function DELETE() {
   try {
-    const userId = await resolveActiveUserId();
-    if (!userId) return NextResponse.json({ success: false, error: "Sign in to manage check-ins." }, { status: 401 });
-    const deleted = clearCheckIns(userId);
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Sign in to manage check-ins." }, { status: 401 });
+    }
+    const deleted = await deleteUserCheckIns(session.userId);
     return NextResponse.json({ success: true, deleted });
   } catch {
     return NextResponse.json(
@@ -91,15 +88,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const userId = await resolveActiveUserId();
-    if (!userId) return NextResponse.json({ success: false, error: "Sign in to save a check-in." }, { status: 401 });
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Sign in to save a check-in." }, { status: 401 });
+    }
     const input: CreateCheckInInput = {
-      userId,
+      userId: session.userId,
       mood: parsed.data.mood,
       tags: parsed.data.tags,
       note: parsed.data.note,
     };
-    const checkIn = createCheckIn(input);
+    const checkIn = await saveCheckIn(input);
 
     return NextResponse.json(
       {

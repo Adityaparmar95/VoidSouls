@@ -22,6 +22,11 @@ import {
   RegisteredAccount,
 } from "@/types";
 import { normalizeEmail, OWNER_EMAIL, userIdFromEmail } from "@/lib/auth";
+import {
+  createSupabaseAdminClient,
+  createSupabaseServerClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/server";
 
 const DATA_DIR = process.env.VERCEL
   ? path.join(os.tmpdir(), "voidsouls-data")
@@ -502,4 +507,293 @@ export function getStoreStats() {
     feedbackCount: feedbackEntries.length,
     lastUpdated: new Date().toISOString(),
   };
+}
+
+async function getDbClient() {
+  return createSupabaseAdminClient() ?? (await createSupabaseServerClient());
+}
+
+export async function fetchCheckIns(userId: string): Promise<CheckIn[]> {
+  if (!isSupabaseConfigured()) return getCheckIns(userId);
+  try {
+    const db = await getDbClient();
+    const { data, error } = await db
+      .from("check_ins")
+      .select("id, user_id, mood, tags, note, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (error || !data) return getCheckIns(userId);
+    return data.map((row) => ({
+      id: row.id,
+      userId: row.user_id,
+      mood: row.mood as CheckIn["mood"],
+      tags: Array.isArray(row.tags) ? row.tags : [],
+      note: row.note ?? undefined,
+      createdAt: row.created_at,
+    }));
+  } catch {
+    return getCheckIns(userId);
+  }
+}
+
+export async function saveCheckIn(input: CreateCheckInInput): Promise<CheckIn> {
+  if (!isSupabaseConfigured()) return createCheckIn(input);
+  const db = await getDbClient();
+  const id = generateId("checkin");
+  const { data, error } = await db
+    .from("check_ins")
+    .insert({
+      id,
+      user_id: input.userId,
+      mood: input.mood,
+      tags: input.tags ?? [],
+      note: input.note ?? null,
+    })
+    .select("id, user_id, mood, tags, note, created_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Failed to save check-in to Supabase.");
+  }
+
+  return {
+    id: data.id,
+    userId: data.user_id,
+    mood: data.mood as CheckIn["mood"],
+    tags: Array.isArray(data.tags) ? data.tags : [],
+    note: data.note ?? undefined,
+    createdAt: data.created_at,
+  };
+}
+
+export async function deleteUserCheckIns(userId: string): Promise<number> {
+  if (!isSupabaseConfigured()) return clearCheckIns(userId);
+  const db = await getDbClient();
+  const { data, error } = await db
+    .from("check_ins")
+    .delete()
+    .eq("user_id", userId)
+    .select("id");
+  if (error) throw new Error(error.message);
+  return data?.length ?? 0;
+}
+
+export async function fetchCircles(userId?: string): Promise<Circle[]> {
+  if (!isSupabaseConfigured()) return getCircles();
+  try {
+    const db = await getDbClient();
+    const { data: circleRows, error } = await db
+      .from("circles")
+      .select("id, title, description, tag, member_count, is_private, created_at")
+      .order("title", { ascending: true });
+    if (error || !circleRows || circleRows.length === 0) return getCircles();
+
+    let joinedSet = new Set<string>();
+    if (userId) {
+      const { data: memberships } = await db
+        .from("circle_memberships")
+        .select("circle_id")
+        .eq("user_id", userId);
+      if (memberships) {
+        joinedSet = new Set(memberships.map((m) => m.circle_id));
+      }
+    }
+
+    return circleRows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      tag: row.tag,
+      memberCount: row.member_count,
+      isPrivate: row.is_private,
+      createdAt: row.created_at,
+      isJoined: joinedSet.has(row.id),
+    }));
+  } catch {
+    return getCircles();
+  }
+}
+
+export async function createCircleRecord(input: CreateCircleInput): Promise<Circle> {
+  if (!isSupabaseConfigured()) return createCircle(input);
+  const db = await getDbClient();
+  const id = generateId("circle");
+  const { data, error } = await db
+    .from("circles")
+    .insert({
+      id,
+      title: input.title,
+      description: input.description,
+      tag: input.tag,
+      member_count: 1,
+      is_private: input.isPrivate ?? false,
+      created_by: input.userId,
+    })
+    .select("id, title, description, tag, member_count, is_private, created_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Unable to create circle in Supabase.");
+  }
+
+  await db
+    .from("circle_memberships")
+    .upsert({ circle_id: data.id, user_id: input.userId }, { onConflict: "circle_id,user_id" });
+
+  return {
+    id: data.id,
+    title: data.title,
+    description: data.description,
+    tag: data.tag,
+    memberCount: data.member_count,
+    isPrivate: data.is_private,
+    createdAt: data.created_at,
+    isJoined: true,
+  };
+}
+
+export async function joinCircleRecord(circleId: string, userId: string): Promise<Circle | null> {
+  if (!isSupabaseConfigured()) return joinCircle(circleId);
+  const supabase = await createSupabaseServerClient();
+  const { data: rpcRow, error: rpcError } = await supabase
+    .rpc("join_circle_safe", { target_circle_id: circleId });
+
+  if (!rpcError && rpcRow) {
+    return {
+      id: rpcRow.id,
+      title: rpcRow.title,
+      description: rpcRow.description,
+      tag: rpcRow.tag,
+      memberCount: rpcRow.member_count,
+      isPrivate: rpcRow.is_private,
+      createdAt: rpcRow.created_at,
+      isJoined: true,
+    };
+  }
+
+  // Fallback to admin/direct insert if RPC is not installed yet
+  const db = await getDbClient();
+  const { data: existingCircle } = await db
+    .from("circles")
+    .select("id, title, description, tag, member_count, is_private, created_at")
+    .eq("id", circleId)
+    .maybeSingle();
+  if (!existingCircle) return null;
+
+  await db
+    .from("circle_memberships")
+    .upsert({ circle_id: circleId, user_id: userId }, { onConflict: "circle_id,user_id" });
+
+  return {
+    id: existingCircle.id,
+    title: existingCircle.title,
+    description: existingCircle.description,
+    tag: existingCircle.tag,
+    memberCount: existingCircle.member_count,
+    isPrivate: existingCircle.is_private,
+    createdAt: existingCircle.created_at,
+    isJoined: true,
+  };
+}
+
+export async function saveFeedbackRecord(
+  input: CreateFeedbackInput & { userId?: string }
+): Promise<FeedbackEntry> {
+  if (!isSupabaseConfigured()) return createFeedbackEntry(input);
+  const db = await getDbClient();
+  const id = generateId("feedback");
+  const { data, error } = await db
+    .from("feedback_entries")
+    .insert({
+      id,
+      user_id: input.userId ?? null,
+      sender_name: input.senderName,
+      sender_email: input.senderEmail,
+      recipient_email: "mr.aditya9893@gmail.com",
+      category: input.category,
+      rating: input.rating,
+      message: input.message,
+    })
+    .select("id, sender_name, sender_email, recipient_email, category, rating, message, created_at")
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message || "Unable to save feedback to Supabase.");
+  }
+
+  return {
+    id: data.id,
+    senderName: data.sender_name,
+    senderEmail: data.sender_email,
+    recipientEmail: data.recipient_email,
+    category: data.category as FeedbackEntry["category"],
+    rating: data.rating,
+    message: data.message,
+    createdAt: data.created_at,
+  };
+}
+
+export async function recordAuthEventRecord(input: {
+  eventType: "login" | "signup" | "demo";
+  userName: string;
+  userEmail: string;
+  emailDispatched: boolean;
+  deliveryNote: string;
+}): Promise<AuthEvent> {
+  if (!isSupabaseConfigured()) return recordAuthEvent(input);
+  try {
+    const db = await getDbClient();
+    const id = generateId("auth");
+    const notifyRecipient = process.env.OWNER_NOTIFY_EMAIL || OWNER_EMAIL;
+    const { data, error } = await db
+      .from("auth_events")
+      .insert({
+        id,
+        event_type: input.eventType,
+        user_name: input.userName,
+        user_email: input.userEmail,
+        notify_recipient: notifyRecipient,
+        email_dispatched: input.emailDispatched,
+        delivery_note: input.deliveryNote,
+      })
+      .select("id, event_type, user_name, user_email, notify_recipient, email_dispatched, delivery_note, created_at")
+      .single();
+
+    if (!error && data) {
+      return {
+        id: data.id,
+        eventType: data.event_type as AuthEvent["eventType"],
+        userName: data.user_name,
+        userEmail: data.user_email,
+        notifyRecipient: data.notify_recipient,
+        emailDispatched: data.email_dispatched,
+        deliveryNote: data.delivery_note,
+        createdAt: data.created_at,
+      };
+    }
+  } catch {
+    // Non-blocking audit log
+  }
+  return recordAuthEvent(input);
+}
+
+export async function fetchStoreStats() {
+  if (!isSupabaseConfigured()) {
+    return { ...getStoreStats(), backend: "local-json" as const };
+  }
+  try {
+    const db = await getDbClient();
+    const { count: circlesCount } = await db
+      .from("circles")
+      .select("id", { count: "exact", head: true });
+    return {
+      checkIns: 0,
+      circles: circlesCount ?? circles.length,
+      feedbackCount: 0,
+      lastUpdated: new Date().toISOString(),
+      backend: "supabase" as const,
+    };
+  } catch {
+    return { ...getStoreStats(), backend: "supabase-partial" as const };
+  }
 }

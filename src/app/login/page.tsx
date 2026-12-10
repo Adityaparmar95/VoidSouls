@@ -51,6 +51,15 @@ export default function LoginPage() {
       });
       const json = await response.json();
       if (!response.ok || !json.success) throw new Error(json.error || "Could not sign in.");
+      if (json.needsEmailVerification) {
+        setNotice(
+          json.message ||
+            "Account created! Check your email inbox to confirm your address, then sign in."
+        );
+        setMode("login");
+        setPassword("");
+        return;
+      }
       setNotice(json.alert?.dispatched ? "Signed in. A login alert was emailed to the project owner." : `Signed in. ${json.alert?.note ?? "Email notification is not configured yet."}`);
       const next = new URLSearchParams(window.location.search).get("next");
       const safeNext = next?.startsWith("/") && !next.startsWith("//") ? next : "/";

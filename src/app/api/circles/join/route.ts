@@ -4,10 +4,9 @@
  */
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import { z } from "zod";
-import { joinCircle } from "@/lib/store";
-import { decodeSessionCookie, SESSION_COOKIE_NAME } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
+import { joinCircleRecord } from "@/lib/store";
 
 const joinCircleSchema = z.object({
   circleId: z.string().min(1, "circleId is required"),
@@ -17,9 +16,10 @@ export const dynamic = "force-dynamic";
 
 export async function PUT(request: Request) {
   try {
-    const cookieStore = await cookies();
-    const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
-    if (!session) return NextResponse.json({ success: false, error: "Sign in to join a circle." }, { status: 401 });
+    const session = await getServerSession();
+    if (!session) {
+      return NextResponse.json({ success: false, error: "Sign in to join a circle." }, { status: 401 });
+    }
     const body = await request.json();
     const parsed = joinCircleSchema.safeParse(body);
 
@@ -34,7 +34,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    const circle = joinCircle(parsed.data.circleId);
+    const circle = await joinCircleRecord(parsed.data.circleId, session.userId);
 
     if (!circle) {
       return NextResponse.json(

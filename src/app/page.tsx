@@ -1,9 +1,8 @@
-import { cookies } from "next/headers";
-import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 import {
+  fetchCheckIns,
+  fetchCircles,
   getCareTiers,
-  getCheckIns,
-  getCircles,
   getCrisisResources,
   getMoods,
   getTags,
@@ -15,14 +14,15 @@ import type { FeedbackEntry } from "@/types";
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const cookieStore = await cookies();
-  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const session = await getServerSession();
   if (!session) return <LandingPage />;
 
-  const activeUserId = session?.userId ?? "demo_student";
+  const activeUserId = session.userId;
 
-  const initialCheckIns = getCheckIns(activeUserId);
-  const initialCircles = getCircles();
+  const [initialCheckIns, initialCircles] = await Promise.all([
+    fetchCheckIns(activeUserId),
+    fetchCircles(activeUserId),
+  ]);
   const initialFeedback: FeedbackEntry[] = [];
   const moods = getMoods();
   const tags = getTags();

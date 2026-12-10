@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import "./globals.css";
-import { SESSION_COOKIE_NAME, decodeSessionCookie } from "@/lib/auth";
+import { getServerSession } from "@/lib/session";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { ToastProvider } from "@/components/toast-region";
@@ -35,8 +34,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const session = decodeSessionCookie(cookieStore.get(SESSION_COOKIE_NAME)?.value);
+  const session = await getServerSession();
 
   return (
     <html lang="en">

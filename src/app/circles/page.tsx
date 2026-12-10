@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { getCircles } from "@/lib/store";
+import { getServerSession } from "@/lib/session";
+import { fetchCircles } from "@/lib/store";
 import { CirclesPanel } from "@/components/circles-panel";
 
 export const dynamic = "force-dynamic";
 
-export default function CirclesPage() {
-  const circles = getCircles();
+export default async function CirclesPage() {
+  const session = await getServerSession();
+  const circles = await fetchCircles(session?.userId);
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-6">
