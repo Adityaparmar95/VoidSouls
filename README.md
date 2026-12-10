@@ -26,7 +26,7 @@ Open [http://localhost:3000](http://localhost:3000), create an account with a fi
 
 ## Email notifications
 
-The app records sign-in activity in `data/auth-events.json`. Sending an email to the project owner requires a Resend API key and a sender address accepted by your Resend account. Copy `.env.example` to `.env.local`, set `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `OWNER_NOTIFY_EMAIL`, then restart the app. The destination defaults to `mr.aditya9893@gmail.com`. Without a working mail configuration, the sign-in still succeeds and the login page says that email delivery is not configured.
+The app records sign-in activity in `data/auth-events.json`. Sending an email to the project owner requires a Resend API key and a sender address accepted by your Resend account. Copy `.env.example` to `.env.local`, set `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and `OWNER_NOTIFY_EMAIL`, then restart the app. The destination defaults to `adityaparmar.9995@gmail.com`. Without a working mail configuration, the sign-in still succeeds and the login page says that email delivery is not configured.
 
 Sign-in activity includes the account name, email address, and time. Check-ins and chat messages are not included in these notifications.
 

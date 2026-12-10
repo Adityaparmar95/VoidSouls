@@ -121,7 +121,7 @@ create table if not exists public.feedback_entries (
   user_id uuid references auth.users(id) on delete set null,
   sender_name text not null,
   sender_email text not null,
-  recipient_email text not null default 'mr.aditya9893@gmail.com',
+  recipient_email text not null default 'adityaparmar.9995@gmail.com',
   category text not null check (category in ('ui', 'feature', 'bug', 'general')),
   rating integer not null check (rating between 1 and 5),
   message text not null,
@@ -152,7 +152,7 @@ create table if not exists public.auth_events (
   event_type text not null check (event_type in ('login', 'signup', 'demo')),
   user_name text not null,
   user_email text not null,
-  notify_recipient text not null default 'mr.aditya9893@gmail.com',
+  notify_recipient text not null default 'adityaparmar.9995@gmail.com',
   email_dispatched boolean not null default false,
   delivery_note text not null default '',
   created_at timestamptz not null default now()
@@ -174,7 +174,7 @@ drop policy if exists "Creator reads auth events" on public.auth_events;
 create policy "Creator reads auth events"
   on public.auth_events for select
   to authenticated
-  using (lower(coalesce(((select auth.jwt()) ->> 'email'), '')) in ('mr.aditya9893@gmail.com', 'adityaparmar.9995@gmail.com'));
+  using (lower(coalesce(((select auth.jwt()) ->> 'email'), '')) = 'adityaparmar.9995@gmail.com');
 
 -- Seed default circles
 insert into public.circles (id, title, description, tag, member_count, is_private)

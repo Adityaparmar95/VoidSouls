@@ -1,6 +1,6 @@
 # VoidSouls — Deployment Guide
 
-Made by **Aditya Parmar** (`mr.aditya9893@gmail.com`).
+Made by **Aditya Parmar** (`adityaparmar.9995@gmail.com`).
 
 ## 🚀 Deploy in 3 Steps (Vercel + Supabase)
 
@@ -18,8 +18,8 @@ Made by **Aditya Parmar** (`mr.aditya9893@gmail.com`).
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` *(optional)*
-   - `OWNER_NOTIFY_EMAIL=mr.aditya9893@gmail.com`
-   - `RESEND_API_KEY` *(optional — enables live email alerts to `mr.aditya9893@gmail.com` on visitor logins and feedback)*
+   - `OWNER_NOTIFY_EMAIL=adityaparmar.9995@gmail.com`
+   - `RESEND_API_KEY` *(optional — enables live email alerts to `adityaparmar.9995@gmail.com` on visitor logins and feedback)*
 4. Click **Deploy** / **Redeploy**.
 
 ---
@@ -37,7 +37,7 @@ Made by **Aditya Parmar** (`mr.aditya9893@gmail.com`).
 | `PUT` | `/api/circles/join` | Join a circle (`{ "circleId": "..." }`) |
 | `POST` | `/api/ai-support` | VoidSouls Support AI check-in companion & crisis guardrails |
 | `GET` | `/api/care` | Tiered care pathways & crisis helpline resources |
-| `GET` / `POST` | `/api/feedback` | Save feedback and optionally email `mr.aditya9893@gmail.com` |
+| `GET` / `POST` | `/api/feedback` | Save feedback and optionally email `adityaparmar.9995@gmail.com` |
 
 ---
 

@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import type { SessionUser } from "@/types";
 
 export const SESSION_COOKIE_NAME = "vs_session";
-export const OWNER_EMAIL = process.env.OWNER_NOTIFY_EMAIL || "mr.aditya9893@gmail.com";
+export const OWNER_EMAIL = process.env.OWNER_NOTIFY_EMAIL || "adityaparmar.9995@gmail.com";
 const scrypt = promisify(scryptCallback);
 
 export function normalizeEmail(email: string): string {

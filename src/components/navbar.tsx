@@ -249,7 +249,7 @@ export function Navbar({ session = null, initialAuthEvents = [], canViewCreatorI
                     onClick={() => setAlertsOpen(true)}
                     className="ms-icon-btn ms-tactile relative"
                     aria-label={`View creator login notifications (${authEvents.length})`}
-                    title="Login notification alerts for mr.aditya9893@gmail.com"
+                    title="Login notification alerts for adityaparmar.9995@gmail.com"
                   >
                     <Bell className="h-4 w-4 text-accent" aria-hidden="true" />
                     {authEvents.length > 0 ? (

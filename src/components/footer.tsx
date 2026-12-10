@@ -9,7 +9,7 @@ import {
 const GITHUB_URL = "https://github.com/Adityaparmar95";
 const INSTAGRAM_URL =
   "https://www.instagram.com/adityaparmar.95?fqnt=MnlmcXVzZ2R5dTJy";
-const CREATOR_EMAIL = "mr.aditya9893@gmail.com";
+const CREATOR_EMAIL = "adityaparmar.9995@gmail.com";
 
 export function Footer() {
   return (

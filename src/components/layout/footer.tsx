@@ -14,7 +14,7 @@ const footerLinks = [
 const creatorLinks = [
   { label: "GitHub", href: "https://github.com/Adityaparmar95" },
   { label: "Instagram", href: "https://www.instagram.com/adityaparmar.95" },
-  { label: "Email", href: "mailto:mr.aditya9893@gmail.com" },
+  { label: "Email", href: "mailto:adityaparmar.9995@gmail.com" },
 ];
 
 export function Footer() {

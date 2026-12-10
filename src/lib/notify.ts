@@ -1,7 +1,6 @@
 import { OWNER_EMAIL } from "@/lib/auth";
 
 export const CREATOR_EMAILS = new Set([
-  "mr.aditya9893@gmail.com",
   "adityaparmar.9995@gmail.com",
   OWNER_EMAIL.toLowerCase(),
 ]);
