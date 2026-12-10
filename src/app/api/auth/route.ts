@@ -20,9 +20,12 @@ import type { RegisteredAccount, SessionUser } from "@/types";
 
 const authSchema = z.object({
   mode: z.enum(["login", "signup"]),
-  name: z.string().trim().min(2).max(80).optional(),
-  email: z.string().trim().email().max(254).optional(),
-  password: z.string().min(8).max(128).optional(),
+  name: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.string().trim().min(2, "Enter your name (at least 2 characters).").max(80).optional()
+  ),
+  email: z.string().trim().email("Enter a valid email address.").max(254),
+  password: z.string().min(8, "Password must be at least 8 characters.").max(128),
 });
 
 function escapeHtml(value: string): string {
@@ -74,7 +77,13 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const parsed = authSchema.safeParse(await request.json());
-    if (!parsed.success) return NextResponse.json({ success: false, error: "Check your details and try again." }, { status: 400 });
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0]?.message;
+      return NextResponse.json(
+        { success: false, error: firstIssue || "Check your details and try again." },
+        { status: 400 }
+      );
+    }
     const { mode } = parsed.data;
     let account: RegisteredAccount;
     let notifyResult: { dispatched: boolean; note: string } | null = null;
@@ -114,6 +123,9 @@ export async function POST(request: Request) {
     return response;
   } catch (error) {
     if (error instanceof SyntaxError) return NextResponse.json({ success: false, error: "Request body must be valid JSON." }, { status: 400 });
+    if (error instanceof Error && error.message.includes("SESSION_SECRET")) {
+      return NextResponse.json({ success: false, error: "Server configuration missing SESSION_SECRET." }, { status: 500 });
+    }
     return NextResponse.json({ success: false, error: "Authentication is temporarily unavailable." }, { status: 500 });
   }
 }

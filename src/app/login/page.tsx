@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ArrowRight, Eye, EyeOff, Heart, Sparkles } from "lucide-react";
 import { VoidSoulsLogo } from "@/components/voidsouls-logo";
@@ -9,7 +8,6 @@ import { VoidSoulsLogo } from "@/components/voidsouls-logo";
 type Mode = "login" | "signup";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("signup");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -23,19 +21,40 @@ export default function LoginPage() {
     event.preventDefault();
     setError("");
     setNotice("");
+
+    const trimmedEmail = email.trim();
+    const trimmedName = name.trim();
+    if (mode === "signup" && trimmedName.length < 2) {
+      setError("Please enter your name (at least 2 characters).");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError("Please enter a valid email address.");
+      return;
+    }
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+
     setBusy(true);
     try {
+      const payload =
+        mode === "signup"
+          ? { mode, name: trimmedName, email: trimmedEmail, password }
+          : { mode, email: trimmedEmail, password };
+
       const response = await fetch("/api/auth", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, name, email, password }),
+        body: JSON.stringify(payload),
       });
       const json = await response.json();
       if (!response.ok || !json.success) throw new Error(json.error || "Could not sign in.");
       setNotice(json.alert?.dispatched ? "Signed in. A login alert was emailed to the project owner." : `Signed in. ${json.alert?.note ?? "Email notification is not configured yet."}`);
       const next = new URLSearchParams(window.location.search).get("next");
       const safeNext = next?.startsWith("/") && !next.startsWith("//") ? next : "/";
-      window.setTimeout(() => router.replace(safeNext), 1200);
+      window.setTimeout(() => window.location.assign(safeNext), 900);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not sign in. Try again.");
     } finally {
